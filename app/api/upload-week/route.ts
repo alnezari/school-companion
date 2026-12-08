@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   if (!auth.user) return NextResponse.json({ error: "not_signed_in" }, { status: 401 });
   const { data: fam } = await sb.from("family_members").select("user_id").eq("user_id", auth.user.id).maybeSingle();
   if (!fam) return NextResponse.json({ error: "not_family" }, { status: 403 });
-  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: "no_api_key", message: "ANTHROPIC_API_KEY is not set in Vercel." }, { status: 500 });
+  if (!process.env.OPENAI_API_KEY) return NextResponse.json({ error: "no_api_key", message: "OPENAI_API_KEY is not set in Vercel." }, { status: 500 });
 
   const form = await req.formData();
   let plan: File | null, timetable: File | null;

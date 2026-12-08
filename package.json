@@ -9,11 +9,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.123.0",
     "@supabase/ssr": "latest",
     "@supabase/supabase-js": "latest",
     "motion": "^13.2.0",
     "next": "15",
+    "pdfjs-dist": "5.4.624",
     "react": "19",
     "react-dom": "19",
     "web-push": "^3.6.7",

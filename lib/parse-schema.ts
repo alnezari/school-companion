@@ -1,11 +1,9 @@
 import { z } from "zod";
 
-// What Claude must return. Every field is required (strict schema); "null" means the teacher wrote nothing there.
+// What the reader must return. Every field is required (strict schema); "null" means the teacher wrote nothing there.
 export const PlanItem = z.object({
   day: z.enum(["sun", "mon", "tue", "wed", "thu", "week"]),
   plan_subject: z.enum(["english", "math", "science", "arabic", "islamic", "anoos", "ai", "hero", "art", "pe", "other"]),
-  // Nullable is kept only for this one field (an enum choice, not free text); everything else uses "" for "not given" to
-  // keep the number of nullable/union fields in the schema well under Anthropic's structured-output limit.
   specific_period: z.enum(["reading", "reading_comp", "vocabulary", "spelling", "grammar", "phonics", "writing", "writing_mech", "english_fluency"]).nullable(),
   topic: z.string(),
   lesson: z.string(),
@@ -45,7 +43,7 @@ export const TimetableOutput = z.object({
     slot: z.number(),
     start_time: z.string(),
     end_time: z.string(),
-    subject_key: z.enum(["science", "math", "reading", "reading_comp", "vocabulary", "spelling", "grammar", "phonics", "writing", "writing_mech", "english_fluency", "arabic", "islamic", "anoos", "hero", "pe", "art", "ai", "other"]),
+    subject_key: z.enum(["science", "math", "english", "reading", "reading_comp", "vocabulary", "spelling", "grammar", "phonics", "writing", "writing_mech", "english_fluency", "arabic", "islamic", "anoos", "hero", "pe", "art", "ai", "other"]),
     subject_text: z.string(),
     teacher: z.string().nullable(),
   })),

@@ -2,7 +2,7 @@
 export type SubjectKey =
   | "science" | "math"
   | "reading" | "reading_comp" | "vocabulary" | "spelling" | "grammar" | "phonics"
-  | "writing" | "writing_mech" | "english_fluency"
+  | "writing" | "writing_mech" | "english_fluency" | "english"
   | "arabic" | "islamic" | "anoos" | "hero" | "pe" | "art" | "ai" | "other";
 
 // The column names used in the school's weekly plan.
@@ -10,7 +10,7 @@ export type PlanSubject =
   | "english" | "math" | "science" | "arabic" | "islamic" | "anoos" | "ai" | "hero" | "art" | "pe" | "other";
 
 export const ENGLISH_FAMILY: SubjectKey[] = [
-  "reading", "reading_comp", "vocabulary", "spelling", "grammar", "phonics", "writing", "writing_mech", "english_fluency",
+  "english", "reading", "reading_comp", "vocabulary", "spelling", "grammar", "phonics", "writing", "writing_mech", "english_fluency",
 ];
 
 // Subjects that get one entry for the whole week in the plan.
@@ -27,6 +27,7 @@ export interface SubjectMeta { en: string; ar: string; color: string; icon: stri
 export const SUBJECTS: Record<SubjectKey, SubjectMeta> = {
   science:         { en: "Science",          ar: "العلوم",            color: "#22A06B", icon: "🔬", family: "science" },
   math:            { en: "Math",             ar: "الرياضيات",         color: "#F27D26", icon: "🔢", family: "math" },
+  english:         { en: "English",          ar: "الإنجليزية",        color: "#3B7DDD", icon: "📖", family: "english" },
   reading:         { en: "Reading",          ar: "القراءة",           color: "#3B7DDD", icon: "📖", family: "english" },
   reading_comp:    { en: "Reading Comp",     ar: "فهم المقروء",       color: "#3B7DDD", icon: "🔍", family: "english" },
   vocabulary:      { en: "Vocabulary",       ar: "المفردات",          color: "#3B7DDD", icon: "🔤", family: "english" },
