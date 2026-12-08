@@ -9,7 +9,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.123.0",
     "@supabase/ssr": "latest",
     "@supabase/supabase-js": "latest",
     "motion": "^13.2.0",

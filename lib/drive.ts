@@ -13,6 +13,16 @@ export function weekNumberFrom(name: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
+/** Class-qualified filenames such as "Grade 2E" and "Grade 2 - Week 14- 2E". */
+export function filesForClass(files: DriveFile[], className: string): DriveFile[] {
+  const target = className.toUpperCase().replace(/\s/g, "");
+  return files.filter(({ name }) => {
+    const base = name.replace(/\.[^.]+$/, "");
+    const matches = [...base.matchAll(/(?:^|[^a-z0-9])(\d)\s*([a-e])(?=$|[^a-z0-9])/gi)];
+    return matches.length > 0 && matches.every((match) => (match[1] + match[2]).toUpperCase() === target);
+  });
+}
+
 export async function listFolder(folderId: string): Promise<DriveFile[]> {
   const res = await fetch(`https://drive.google.com/embeddedfolderview?id=${folderId}`, { headers: { "user-agent": "Mozilla/5.0" }, cache: "no-store" });
   if (!res.ok) throw new Error(`The school folder could not be opened (HTTP ${res.status}).`);

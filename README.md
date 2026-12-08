@@ -4,10 +4,10 @@ A school companion for Taym (Grade 2) and his parents. The child's side shows to
 
 - **App**: Next.js on Vercel (free Hobby plan). Live at https://tomorrow-first.vercel.app
 - **Data**: Supabase (Postgres, Realtime, Storage, one family login). Schema in `db/`.
-- **Reader**: one Claude request per uploaded plan or timetable. The fixed rulebooks live in `rules/` and are sent with every request. Placement onto the timetable is done in code (`lib/placement.ts`), never by the AI.
+- **Reader**: one OpenAI Responses API request per imported plan or new timetable. The fixed rulebooks live in `rules/` and are sent with every request. Placement onto the timetable is done in code (`lib/placement.ts`), never by the AI.
 
 ## Running
-Only one secret is needed: `ANTHROPIC_API_KEY` (set in Vercel). See `.env.example`.
+Set `OPENAI_API_KEY` in Vercel for document reading. The default model is `gpt-4.1-mini`; if Vercel already has `PLAN_READER_MODEL` set to a Claude model, remove the override or set it to a compatible OpenAI model. See `.env.example`. Scheduled imports use the existing Supabase service role and Vercel cron settings.
 
 ```
 npm install
@@ -18,8 +18,8 @@ npm run dev
 - `app/page.tsx` – the child's launcher (School plan, My day, stars, parents lock)
 - `app/school/page.tsx` – tomorrow's classes; `app/day/page.tsx` – his afternoon timeline; `app/stars/page.tsx` – stars from every app
 - `app/parent/page.tsx` – the parents' launcher; `app/parent/school/` – week, weeks, calendar, uploads; `app/parent/day/` – day window and activities; `app/parent/settings/` – name, PIN, language
-- `app/api/parse-week/route.ts`, `app/api/parse-timetable/route.ts` – the readers
-- `app/api/ping/route.ts` + `vercel.json` – daily keep-alive so the free Supabase project never pauses
+- `lib/readers.ts` – document extraction and storage; `app/api/fetch-week/route.ts` – refresh from Google Drive
+- `app/api/cron/nightly/route.ts` and `app/api/notify/cron/route.ts` + `vercel.json` – scheduled checks for school files and reminders
 - `lib/subjects.ts` – subject colours, icons, names; `lib/day.ts` – the daily plan data
 - `lib/i18n.ts` – all app labels in Arabic and English
 - `db/` – database schema and seeds (applied through the Supabase migration history)
