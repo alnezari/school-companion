@@ -3,6 +3,8 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PlanOutput, TimetableOutput } from "@/lib/parse-schema";
+import { extractTimetableGrid } from "@/lib/timetable-grid";
+import { reconcileQuizDates } from "@/lib/quiz-dates";
 import { placeWeek, type Period } from "@/lib/placement";
 import { SUBJECTS } from "@/lib/subjects";
 import { DAY_NAMES } from "@/lib/i18n";
@@ -42,7 +44,8 @@ export async function storeFile(sb: SB, file: File, folder: string, stem: string
 export async function readTimetable(sb: SB, doc: ReaderDocument, storagePath: string, validFrom: string, className: string | null, fileHash?: string) {
   let rules = fs.readFileSync(path.join(process.cwd(), "rules", "timetable-rules.md"), "utf8");
   if (className) rules += `\n\n# The class to read\nThis document may hold the timetables of several classes, one after another. Read ONLY the grid for class "${className}" and ignore every other class. If there is no grid for "${className}", set is_timetable to false and say in what_i_saw which classes you found.\n`;
-  const { parsed } = await readDocument(doc, rules, "timetable", TimetableOutput, 16000, 85000);
+  const grid = await extractTimetableGrid(doc, className).catch(() => null);
+  const parsed = grid ?? (await readDocument(doc, rules, "timetable", TimetableOutput, 16000, 85000)).parsed;
   if (!parsed.is_timetable || parsed.periods.length === 0) throw new ReadError("not_a_timetable", parsed.what_i_saw, parsed.problems);
   if (className && parsed.class_name && parsed.class_name.replace(/\s/g, "").toUpperCase() !== className.replace(/\s/g, "").toUpperCase())
     throw new ReadError("wrong_class", `The reader returned class "${parsed.class_name}" instead of "${className}".`, parsed.problems);
@@ -71,7 +74,7 @@ export async function readTimetable(sb: SB, doc: ReaderDocument, storagePath: st
   }
   if (periods.length < 20) issues.push({ en: `Only ${periods.length} periods were read; a full week has about 39. Check the original.`, ar: `قُرئت ${periods.length} حصة فقط؛ الأسبوع الكامل فيه نحو 39. راجع المستند الأصلي.` });
 
-  const tt = { name: `${parsed.class_name ?? "Timetable"} from ${validFrom}`, valid_from: validFrom, source_path: storagePath, notes: parsed.what_i_saw, class_name: parsed.class_name, issues, model: MODEL, file_hash: fileHash ?? null };
+  const tt = { name: `${parsed.class_name ?? "Timetable"} from ${validFrom}`, valid_from: validFrom, source_path: storagePath, notes: parsed.what_i_saw, class_name: parsed.class_name, issues, model: grid ? "pdf-grid" : MODEL, file_hash: fileHash ?? null };
   const { data: id, error } = await sb.rpc("replace_timetable", { p_tt: tt, p_periods: periods });
   if (error) throw new ReadError("db", error.message, [], 500);
   return { timetableId: id as string, count: periods.length, issues, what_i_saw: parsed.what_i_saw };
@@ -116,7 +119,7 @@ export async function readPlan(sb: SB, doc: ReaderDocument, storagePath: string,
   const week = {
     title: parsed.what_i_saw, grade: parsed.grade, term: parsed.term, week_number: parsed.week_number,
     start_date: start, end_date: end, value_of_week: parsed.value_of_week, source_path: storagePath,
-    confidence, issues, dates_mentioned: parsed.dates_mentioned, model: MODEL, usage, timetable_id: tt.id,
+    confidence, issues, dates_mentioned: reconcileQuizDates(parsed), model: MODEL, usage, timetable_id: tt.id,
   };
   const { data: weekId, error } = await sb.rpc("replace_week", { p_week: week, p_entries: entries });
   if (error) throw new ReadError("db", error.message, [], 500);
