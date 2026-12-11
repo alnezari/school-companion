@@ -17,3 +17,6 @@ If a subject fits none of these, use `other` and put the printed text in `subjec
 
 ## Do not guess
 Copy times from the header row. Do not invent a period that is not printed. Do not move a subject to another day. A missing cell is a correct answer.
+
+## Generic English and changing timetables
+A printed generic English lesson maps to reading (the existing generic English fallback), with subject_text exactly as printed; do not infer grammar, phonics or other specific English lesson types from its timetable cell. The plan may specify the lesson type. Reuse the newest applicable timetable for the configured class when no newer one exists. A partial timetable must not suppress readable weekly-plan content. Do not guess grid coordinates from flattened text.
