@@ -53,6 +53,7 @@ export function placeWeek(out: PlanOutput, periods: Period[]) {
     if (item.plan_subject === "english" && item.specific_period) {
       const specific = periods.filter((p) => p.day === day && p.subject_key === item.specific_period);
       if (specific.length > 0) targets = specific;
+      else if (targets.some(p => p.subject_key === "reading")) targets = targets.filter(p => p.subject_key === "reading");
       else {
         const sp = SUBJECTS[item.specific_period as SubjectKey];
         const where = periods.filter((p) => p.subject_key === item.specific_period).map((p) => DAY_NAMES.en[p.day]);
