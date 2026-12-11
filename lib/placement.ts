@@ -1,5 +1,5 @@
 // Deterministic placement: the timetable says WHEN, the plan says WHAT. No AI involved here.
-import { ENGLISH_FAMILY, PLAN_TO_KEYS, WEEKLY_SUBJECTS, SUBJECTS, type PlanSubject, type SubjectKey } from "./subjects";
+import { ENGLISH_FAMILY, PLAN_TO_KEYS, SUBJECTS, type PlanSubject, type SubjectKey } from "./subjects";
 import type { PlanItem, PlanOutput } from "./parse-schema";
 import { DAY_NAMES } from "./i18n";
 
@@ -24,7 +24,7 @@ function row(item: PlanItem, day: number | null, slot: number | null, key: Subje
 }
 
 function isEmptyItem(i: PlanItem) {
-  return !i.raw_text.trim() && !i.topic && !i.lesson && !i.pages && !i.objectives && !i.homework && !i.independent_practice && !i.extra && !i.activity;
+  return !i.raw_text.trim() && !i.topic && !i.lesson && !i.pages && !i.objectives && !i.homework && !i.independent_practice && !i.extra && !i.activity && !i.links.length && !i.needs_parent;
 }
 
 export function placeWeek(out: PlanOutput, periods: Period[]) {
@@ -35,7 +35,7 @@ export function placeWeek(out: PlanOutput, periods: Period[]) {
 
   for (const item of out.items) {
     if (isEmptyItem(item)) continue; // an empty cell is a correct answer, nothing to store
-    const weekly = item.day === "week" || WEEKLY_SUBJECTS.includes(item.plan_subject);
+    const weekly = item.day === "week";
 
     if (item.plan_subject === "other") {
       entries.push(row(item, item.day === "week" ? null : DAY_IDX[item.day], null, null, false));
@@ -44,13 +44,7 @@ export function placeWeek(out: PlanOutput, periods: Period[]) {
     const keys = PLAN_TO_KEYS[item.plan_subject];
 
     if (weekly) {
-      const targets = periods.filter((p) => keys.includes(p.subject_key));
-      if (targets.length === 0) {
-        entries.push(row(item, null, null, null, false));
-        issues.push({ level: "orange", day: null, subject: item.plan_subject,
-          en: `${subjLabel(item.plan_subject, "en")} has content for the week but no period in the timetable.`,
-          ar: `مادة ${subjLabel(item.plan_subject, "ar")} لها محتوى هذا الأسبوع لكن لا توجد لها حصة في الجدول.` });
-      } else for (const p of targets) entries.push(row(item, p.day, p.slot, p.subject_key, true));
+      entries.push(row(item, null, null, null, false));
       continue;
     }
 
