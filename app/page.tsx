@@ -22,7 +22,7 @@ export default function Launcher() {
   const apps = [
     { href: "/school", icon: "📚", title: d.schoolApp, sub: d.schoolAppSub, bg: "linear-gradient(160deg,#FFB347,#F27D26)" },
     { href: "/day", icon: "🗓️", title: d.dayApp, sub: d.dayAppSub, bg: "linear-gradient(160deg,#5AC8FA,#2457C5)" },
-    { href: "/books", icon: "📖", title: lang === "ar" ? "كتبي" : "My Books", sub: lang === "ar" ? "اقرأ واجمع كتبك" : "Read and grow your bookshelf", bg: "linear-gradient(160deg,#65C98C,#1E8E4E)" },
+    { href: "/books", icon: "📚", title: lang === "ar" ? "مكتبتي" : "My Library", sub: lang === "ar" ? "اقرأ واجمع كتبك" : "Read and grow your bookshelf", bg: "linear-gradient(160deg,#65C98C,#1E8E4E)" },
   ];
   // Press, a short squash, then go. The page fades in on the other side.
   function open(href: string) { setTimeout(() => router.push(href), 110); }
