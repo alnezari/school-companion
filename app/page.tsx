@@ -17,11 +17,12 @@ export default function Launcher() {
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [gate, setGate] = useState(false);
   useEffect(() => { loadSettings().then(setSettings); }, []);
-  useEffect(() => { router.prefetch("/school"); router.prefetch("/day"); }, [router]);
+  useEffect(() => { router.prefetch("/school"); router.prefetch("/day"); router.prefetch("/books"); }, [router]);
   const name = settings.child_name || "Taym";
   const apps = [
     { href: "/school", icon: "📚", title: d.schoolApp, sub: d.schoolAppSub, bg: "linear-gradient(160deg,#FFB347,#F27D26)" },
     { href: "/day", icon: "🗓️", title: d.dayApp, sub: d.dayAppSub, bg: "linear-gradient(160deg,#5AC8FA,#2457C5)" },
+    { href: "/books", icon: "📖", title: lang === "ar" ? "كتبي" : "My Books", sub: lang === "ar" ? "اقرأ واجمع كتبك" : "Read and grow your bookshelf", bg: "linear-gradient(160deg,#65C98C,#1E8E4E)" },
   ];
   // Press, a short squash, then go. The page fades in on the other side.
   function open(href: string) { setTimeout(() => router.push(href), 110); }
@@ -31,7 +32,7 @@ export default function Launcher() {
         <h1 className="font-display text-3xl font-extrabold sm:text-4xl">{d.hi} {name} 👋</h1>
         <motion.button whileTap={TAP} transition={SPRING.follow} onClick={() => { if (settings.parent_pin_enabled === "false") { try { sessionStorage.setItem(UNLOCK_KEY, "1"); } catch {} router.push("/parent"); } else setGate(true); }} className={`${kidBtn} text-base`}>🔒 {d.parents}</motion.button>
       </motion.header>
-      <div className="mx-auto mt-8 grid max-w-5xl grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-8">
+      <div className="mx-auto mt-8 grid max-w-5xl grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-5">
         {apps.map((a, i) => (
           <motion.button key={a.href} {...enter(i + 1)} whileTap={{ scale: 0.95 }} onClick={() => open(a.href)}
             className="flex min-h-56 flex-col items-center justify-center rounded-[2rem] p-8 text-center text-white shadow-lg sm:min-h-72" style={{ background: a.bg }}>
@@ -41,7 +42,7 @@ export default function Launcher() {
           </motion.button>
         ))}
       </div>
-      <motion.div {...enter(3)} className="mx-auto mt-6 flex max-w-5xl justify-center">
+      <motion.div {...enter(4)} className="mx-auto mt-6 flex max-w-5xl justify-center">
         <motion.a whileTap={TAP} transition={SPRING.follow} href="/stars" className={`${kidBtn} px-6`}>⭐ {d.stars}</motion.a>
       </motion.div>
       {gate && <ParentGate pin={settings.parent_pin || "1234"} d={d} onClose={() => setGate(false)} />}
