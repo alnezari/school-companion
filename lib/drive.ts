@@ -51,3 +51,11 @@ function sniff(b: Uint8Array): string | null {
   return null;
 }
 const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+
+/** Prefer the requested class over a grade-wide plan; never select another class. */
+export function schoolFilesForClass(files: DriveFile[], className: string): DriveFile[] {
+  const wanted = className.replace(/\s/g, "").toUpperCase();
+  if (!wanted) return files;
+  const tagged = (f: DriveFile) => f.name.match(/\b(\d+)\s*([A-Z])\b/gi)?.map(s => s.replace(/\s/g, "").toUpperCase()) ?? [];
+  return files.filter(f => { const tags = tagged(f); return tags.length === 0 || tags.includes(wanted); }).sort((a,b) => Number(tagged(b).includes(wanted))-Number(tagged(a).includes(wanted)));
+}
