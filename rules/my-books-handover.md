@@ -1,4 +1,18 @@
-# My Books — development handover
+# My Library — release handover
+Checkpoint: 2026-12-11. Supersedes earlier requirements below where they conflict.
+
+## Approved release candidate
+- Revision 11, commit 4b123c2234689b5f18f8990349331a24dbe72b2f, approved by user. Vercel preview READY: https://taym-iuf2320kd-alnezari.vercel.app
+- Revision 8 rejected; Revision 9 was rebuilt from Revision 7, then Revisions 10–11 refined that design. Do not revive rejected features.
+- Production main baseline: 3f4f0e16559c1cce064c6ff428501b4974f9a373. Vercel rollback deployment dpl_FohFCcRKKgV5ZMhTRNwGE1puAUbp.
+- Launcher: stacked-books emoji, My Library. Three top tiles: automatic reading goal (finished/all books, progress bar and percentage), pages read (sum current pages), square New Book. Section counts green/orange. Finished shelf ten per page, active six. No golden strip or Continue Reading buttons.
+- Book detail dialogs overlay library, swipe within category, position indicator, outside dismiss. Active slider shows saved and pending progress; in-app save/discard/keep editing confirmation. Save partial progress celebrates pages newly read; completion celebrates and offers hearts/difficulty. Both require Done; no Skip.
+- New Book opens unified registration page; optional barcode scan, typed ISBN fallback, manual metadata, cover picker; scan failure preserves manual form. Exact duplicate ISBN prompts only Go back to library; successful add celebrates new title and Done. Only title and total pages required. Existing progress and ratings preserved.
+- Scanner uses local ZXing 1D decoder with bounded crop/rotation retries and native detector where available. Google Books and Open Library exact ISBN lookup with edition and ISBN-10 matching. No paid providers. Arabic coverage remains best effort.
+- No database schema changes after initial reading migration. No new goal settings or metadata suggestion system from rejected revision 8.
+- Release review: preview build READY; database integrity query found zero invalid progress records; family RLS present. Do not commit family reading data. Security advisories for existing is_family SECURITY DEFINER permissions and leaked password protection need separate shared-auth review. Package lockfile missing ZXing entries; resolve before reproducible install claim. Full backup and real-device regression verification must be confirmed before production merge. No production merge performed at this checkpoint.
+
+## Historical context (not current requirements)
 Checkpoint: 2026-12-11. This document supersedes older conflicting requirements in rules/my-books-scope.md. It describes the feature, not the entire existing application. Do not include family personal information, screenshots, credentials, or reading records in this public repository.
 
 ## Resume here
