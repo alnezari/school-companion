@@ -12,13 +12,13 @@
     "@anthropic-ai/sdk": "^0.123.0",
     "@supabase/ssr": "latest",
     "@supabase/supabase-js": "latest",
+    "@zxing/browser": "0.1.5",
     "motion": "^13.2.0",
     "next": "15",
     "react": "19",
     "react-dom": "19",
     "web-push": "^3.6.7",
-    "zod": "^4",
-    "@zxing/browser": "0.1.5"
+    "zod": "^4"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -29,5 +29,10 @@
     "tailwindcss": "^4",
     "tsx": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "8.5.26"
+    }
   }
 }
