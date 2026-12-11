@@ -1,0 +1,24 @@
+name: School import checks
+on:
+  push:
+    branches: [school-import-v1]
+  pull_request:
+    paths:
+      - 'lib/school-import-preview.ts'
+      - 'tests/school-import-preview.test.ts'
+      - '.github/workflows/school-import-check.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx --no-install tsx --test tests/school-import-preview.test.ts
