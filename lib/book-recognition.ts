@@ -1,4 +1,4 @@
-export type Match={title:string;authors:string[];subjects:string[];isbn?:string;cover?:string;source:string;year?:number};
+export type Match={title:string;authors:string[];subjects:string[];isbn?:string;pages?:number};
 export async function lookupBook(title:string,isbn:string):Promise<Match|null>{
  if(!title.trim()&&!isbn)return null;
  try{const r=await fetch("/api/books/recognize",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,isbn}),signal:AbortSignal.timeout(12000)});if(!r.ok)return null;return (await r.json()).match||null;}catch{return null;}
