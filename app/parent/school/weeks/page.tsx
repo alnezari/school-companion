@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLang } from "@/lib/lang";
 import { t } from "@/lib/i18n";
-import { todayISO, addDays, formatDate } from "@/lib/schedule";
+import { todayISO, addDays, formatDate, weekStartFor } from "@/lib/schedule";
 import { loadSettings, loadWeeks, type WeekSummary } from "@/lib/data";
 import { weekNumberFor, weekStartOf } from "@/lib/weeks";
 import { ParentNav } from "@/components/ParentNav";
@@ -39,14 +39,15 @@ export default function WeeksPage() {
           <div className="mt-3 grid gap-1.5">
             {numbers.map((n) => {
               const start = weekStartOf(n, week1!);
-              const w = weeks.find((x) => x.week_number === n) ?? null;
-              const isNow = n === current;
+              const w = weeks.find((x) => x.start_date === start) ?? null;
+              const isNow = start === weekStartFor(today);
+              const number = w?.week_number ?? (weeks.some(x => x.week_number === n && x.start_date !== start) ? null : n);
               return (
                 <Link key={n} href={isNow ? "/parent/school" : `/parent/school?week=${start}`}
                   className={`flex items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm ${isNow ? "border-accent" : "border-line"}`}>
                   <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${w ? "bg-green" : "bg-line"}`} />
-                  <b>{d.parentTitle} {n}</b>
-                  <span className="text-ink-2">{formatDate(start, lang)} – {formatDate(addDays(start, 4), lang)}</span>
+                  <b>{d.parentTitle} {number ?? '—'}</b>
+                  <span className="text-ink-2">{formatDate(start, lang)} – {formatDate(w?.end_date ?? addDays(start, 4), lang)}</span>
                   <span className="ms-auto text-xs text-ink-2">
                     {isNow && <span className="me-1 rounded-full bg-accent-soft px-2 py-0.5 font-bold text-accent">{d.today}</span>}
                     {w ? `${d.fetched} ${formatDate(w.created_at.slice(0, 10), lang)}` : `⏳ ${d.waiting}`}

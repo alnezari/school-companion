@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { runFetch } from "@/lib/fetch-week";
+
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -11,5 +11,6 @@ export async function GET(req: Request) {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: "no_service_key", message: "SUPABASE_SERVICE_ROLE_KEY is not set in Vercel." }, { status: 500 });
   const secret = process.env.CRON_SECRET;
   if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  return NextResponse.json(await runFetch(supabaseAdmin(), "auto"));
+  const { error } = await supabaseAdmin().from("settings").select("key").limit(1);
+  return NextResponse.json({ ok: !error, importer: "chatgpt" }, { status: error ? 500 : 200 });
 }

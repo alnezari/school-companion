@@ -91,6 +91,7 @@ export async function saveSetting(key: string, value: string) {
   await supabase().from("settings").upsert({ key, value });
 }
 export async function signedUrl(path: string) {
+  if (/^https:\/\/drive\.google\.com\/file\/d\/[\w-]+\/view(?:\?.*)?$/.test(path)) return path;
   const { data } = await supabase().storage.from("documents").createSignedUrl(path, 3600);
   return data?.signedUrl ?? null;
 }
@@ -99,7 +100,7 @@ export async function signedUrl(path: string) {
 export function buildDay(periods: Period[], entries: Entry[], day: number) {
   const slots = periods.filter((p) => p.day === day).map((p) => ({
     period: p,
-    entry: entries.find((e) => e.placed && e.day === day && e.slot === p.slot) ?? null,
+    entry: entries.find((e) => e.placed && e.day === day && e.slot === p.slot) ?? entries.find(e => e.day === null && e.plan_subject === p.subject_key) ?? null,
   }));
   const unmatched = entries.filter((e) => !e.placed && e.day === day);
   return { slots, unmatched };

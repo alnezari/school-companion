@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
-import { runFetch } from "@/lib/fetch-week";
+
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -13,9 +13,10 @@ export async function POST(req: Request) {
   if (!auth.user) return NextResponse.json({ error: "not_signed_in" }, { status: 401 });
   const { data: fam } = await sb.from("family_members").select("user_id").eq("user_id", auth.user.id).maybeSingle();
   if (!fam) return NextResponse.json({ error: "not_family" }, { status: 403 });
-  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: "no_api_key", message: "ANTHROPIC_API_KEY is not set in Vercel." }, { status: 500 });
-  const body = (await req.json().catch(() => ({}))) as { week?: unknown };
-  const week = Number.isInteger(body.week) && (body.week as number) > 0 ? (body.week as number) : undefined;
-  try { return NextResponse.json(await runFetch(sb, "refresh", { week })); }
-  catch (e) { return NextResponse.json({ error: "failed", message: e instanceof Error ? e.message : String(e) }, { status: 500 }); }
+  const body = await req.json().catch(() => ({})) as { start_date?: unknown };
+  const start_date = typeof body.start_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.start_date) ? body.start_date : null;
+  const checked = new Date().toISOString();
+  const { error } = await sb.from("settings").upsert({ key: "school_review_request", value: JSON.stringify({ at: checked, start_date }) });
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ checked, queued: true, found: null });
 }

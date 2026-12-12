@@ -66,7 +66,7 @@ export default function ParentPage() {
   }, [load]);
 
   const { slots, unmatched } = useMemo(() => buildDay(periods, entries, day), [periods, entries, day]);
-  const weekOther = useMemo(() => entries.filter((e) => !e.placed && e.day == null), [entries]);
+  const weekOther = useMemo(() => entries.filter((e) => !e.placed && e.day == null && !periods.some(p => p.subject_key === e.plan_subject)), [entries, periods]);
   const hw = homeworkCount(slots, unmatched);
   const dateISO = weekStart ? addDays(weekStart, day) : null;
 
@@ -75,11 +75,12 @@ export default function ParentPage() {
   const missingNow = weekStart && currentStart && weekStart <= currentStart && !week;
   /** Reads this week's documents again from the school folder (a wrong reading, or corrected documents). Lessons are replaced in place; stars stay. */
   async function readAgain() {
-    if (!weekNo || !confirm(d.readAgainConfirm)) return;
+    if (!weekStart) return;
     setRereading(true);
     try {
-      const res = await fetch("/api/fetch-week", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ week: weekNo }) });
-      const r = (await res.json()) as { checked?: string; found?: number | null; error?: string; message?: string };
+      const res = await fetch("/api/fetch-week", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ start_date: weekStart }) });
+      const r = (await res.json()) as { checked?: string; found?: number | null; error?: string; message?: string; queued?: boolean };
+      if (r.queued) alert(lang === 'ar' ? 'تم طلب المراجعة. ستتم عند الفحص المجدول التالي.' : 'Review requested for the next scheduled check.');
       setLastCheck({ at: r.checked ?? new Date().toISOString(), source: "refresh", found: r.found ?? null, error: r.error ?? r.message });
     } catch (e) { setLastCheck({ at: new Date().toISOString(), source: "refresh", error: e instanceof Error ? e.message : String(e) }); }
     await load(); setRereading(false);
@@ -87,10 +88,10 @@ export default function ParentPage() {
   const toggle = (k: string) => setOpenKey((o) => (o === k ? null : k));
   const rowCls = "grid w-full grid-cols-[24px_64px_1fr_auto] items-center gap-2 px-3 py-2 text-start tabular-nums";
   /** One line under the documents: where this week came from and when, or that it is still awaited. */
-  const statement = run
+  const statement = week ? null : run && !/anthropic|credit balance|invalid_request_error/i.test(run.message ?? '')
     ? `${run.source === "manual" ? d.uploadedByHand : d.pulledOn} · ${fmtWhen(run.updated_at, lang)} · ${run.status === "done" ? d.uploadDone : `${d.uploadFail}: ${run.message ?? ""}`}`
     : week ? null
-    : lastCheck ? `${d.lastChecked} ${fmtWhen(lastCheck.at, lang)} · ${lastCheck.error ? lastCheck.error : weekNo ? `${d.parentTitle} ${weekNo} ${d.notInFolder}` : ""}` : null;
+    : lastCheck && !/anthropic|credit balance|invalid_request_error/i.test(lastCheck.error ?? '') ? `${d.lastChecked} ${fmtWhen(lastCheck.at, lang)} · ${lastCheck.error ? lastCheck.error : weekNo ? `${d.parentTitle} ${weekNo} ${d.notInFolder}` : ""}` : null;
   const HW = ({ on }: { on: boolean }) => on ? <span className="rounded-full bg-red-soft px-2 py-0.5 text-[11px] font-bold text-red">{d.hwShort}</span> : <span />;
 
   return (
@@ -171,13 +172,13 @@ export default function ParentPage() {
         )}
 
         {/* This week's two documents, opened straight away, and one line about where they came from. */}
-        <div className="mt-6 grid grid-cols-2 gap-2">
-          <DocButton href={planUrl} icon="📄" label={d.planDoc} />
-          <DocButton href={ttUrl} icon="🗓" label={d.ttDoc} />
+        <div className={`mt-6 grid gap-2 ${planUrl && planUrl === ttUrl ? "grid-cols-1" : "grid-cols-2"}`}>
+          <DocButton href={planUrl} icon="📄" label={planUrl && planUrl === ttUrl ? `${d.planDoc} + ${d.ttDoc}` : d.planDoc} />
+          {(!planUrl || planUrl !== ttUrl) && <DocButton href={ttUrl} icon="🗓" label={d.ttDoc} /> }
         </div>
         {rereading ? <p className="mt-2 flex items-center justify-center gap-2 text-center text-xs text-ink-2"><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-line border-t-accent" />{d.readingAgain}</p>
           : statement && <p dir="auto" className={`mt-2 text-center text-xs ${run?.status === "failed" || (!run && lastCheck?.error) ? "text-red" : "text-ink-2"}`}>{statement}</p>}
-        {week1 && weekNo != null && !rereading && <button onClick={readAgain} className="mt-1 block w-full text-center text-xs text-ink-2 underline">↻ {d.readAgain}</button>}
+        {week1 && weekNo != null && !rereading && <button onClick={readAgain} className="mt-1 block w-full text-center text-xs text-ink-2 underline">↻ {lang === 'ar' ? 'طلب مراجعة الأسبوع' : 'Request week review'}</button>}
       </div>
 
     </main>

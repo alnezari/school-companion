@@ -64,8 +64,8 @@ export function SchoolFetch({ d, lang, settings, onChanged }: { d: Dict; lang: "
   const age = job ? Date.now() - new Date(job.updated_at).getTime() : Infinity;
   const stale = running(job) && age > STALE_MS;
   const busy = checking || (running(job) && !stale);
-  const showJob = !!job && job.id !== dismissed && (running(job) || age < SHOW_MS);
-  const statement = !lastCheck ? null
+  const showJob = !!job && !/anthropic|credit balance|invalid_request_error/i.test(job.message ?? "") && job.id !== dismissed && (running(job) || age < SHOW_MS);
+  const statement = !lastCheck || /anthropic|credit balance|invalid_request_error/i.test(lastCheck.error ?? "") ? null
     : lastCheck.error ? lastCheck.error
     : lastCheck.found ? `${d.parentTitle} ${lastCheck.found} ${d.weekReady}`
     : missing.length ? `${d.parentTitle} ${missing[0]} ${d.notInFolder}` : d.allFetched;
@@ -73,12 +73,12 @@ export function SchoolFetch({ d, lang, settings, onChanged }: { d: Dict; lang: "
   return (
     <div className="mt-4 border-t border-line pt-4">
       <div className="grid grid-cols-[1fr_auto] gap-2">
-        <button type="button" onClick={fetchNow} disabled={busy || !ready || !next}
+        <button type="button" onClick={fetchNow} disabled={busy || !ready}
           className="flex items-center justify-center gap-2 rounded-xl bg-accent py-3 font-display text-base font-extrabold text-white disabled:opacity-40">
           {checking ? <span className="h-4 w-4 animate-spin rounded-full border-[3px] border-white/40 border-t-white" /> : "🔄"}
-          {checking ? d.checking : next ? `${d.fetchWeek} ${next}` : d.allFetched}
+          {checking ? d.checking : lang === "ar" ? "طلب تحديث المدرسة" : "Request school update"}
         </button>
-        <button type="button" onClick={() => setSheet(true)} disabled={busy} className="rounded-xl border border-line px-3 text-sm font-semibold disabled:opacity-40">⬆ {d.uploadByHand}</button>
+        
       </div>
       {!ready && <p className="mt-2 text-xs text-ink-2">{d.noFolders}</p>}
       {statement && !checking && <p dir="auto" className={`mt-2 text-xs ${lastCheck?.error ? "text-red" : "text-ink-2"}`}>{d.lastChecked} {fmtWhen(lastCheck!.at, lang)} · {statement}</p>}

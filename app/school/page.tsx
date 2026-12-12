@@ -181,7 +181,7 @@ export default function KidPage() {
           <h2 className="mt-3 font-display text-2xl font-extrabold">{d.weekendTitle}</h2>
           <p className="mt-2 text-ink-2">{d.weekendBody}</p>
         </motion.section>
-      ) : !week || slots.length === 0 ? (
+      ) : !week || (slots.length === 0 && unmatched.length === 0) ? (
         <motion.section {...enter(0)} className="mx-auto mt-10 max-w-md rounded-3xl bg-white p-8 text-center shadow-sm">
           <div className="text-6xl">🌤️</div>
           <h2 className="mt-3 font-display text-2xl font-extrabold">{d.noPlanTitle}</h2>
@@ -206,6 +206,7 @@ export default function KidPage() {
                     : <Cover key={period.slot} period={period} entry={entry} d={d} layoutId={lid(period.slot)} {...enter(i + 1)} whileTap={TAP} onClick={() => setOpenSlot(period.slot)} />,
                 )}
               </div>
+              {unmatched.length > 0 && <section className="mt-4 rounded-2xl bg-white p-4"><h2 className="font-display font-extrabold">{lang === "ar" ? "مهام إضافية" : "Additional school work"}</h2>{unmatched.map(e => <article key={e.id} className="mt-3 border-t border-line pt-3"><b dir="auto">{e.lesson || e.topic || e.plan_subject}</b><p dir="auto" className="whitespace-pre-wrap text-sm">{e.raw_text}</p>{e.links.map(l => <a key={l} href={l} target="_blank" rel="noreferrer" className="block text-accent underline">{l}</a>)}</article>)}</section>}
             </div>
 
             <aside className="lg:sticky lg:top-4 lg:self-start">
