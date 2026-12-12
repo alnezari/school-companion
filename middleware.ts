@@ -19,11 +19,13 @@ export async function middleware(req: NextRequest) {
   if (!data.user && !isLogin) {
     const url = req.nextUrl.clone();
     url.pathname = "/login";
+    if (req.nextUrl.pathname === "/school-v2") url.searchParams.set("next", "/school-v2");
     return NextResponse.redirect(url);
   }
   if (data.user && isLogin) {
     const url = req.nextUrl.clone();
-    url.pathname = "/";
+    url.pathname = req.nextUrl.searchParams.get("next") === "/school-v2" ? "/school-v2" : "/";
+    url.searchParams.delete("next");
     return NextResponse.redirect(url);
   }
   return res;
