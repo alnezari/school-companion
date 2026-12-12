@@ -17,10 +17,10 @@ export default function Launcher() {
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [gate, setGate] = useState(false);
   useEffect(() => { loadSettings().then(setSettings); }, []);
-  useEffect(() => { router.prefetch("/school"); router.prefetch("/day"); router.prefetch("/books"); }, [router]);
+  useEffect(() => { router.prefetch("/school-v2"); router.prefetch("/day"); router.prefetch("/books"); }, [router]);
   const name = settings.child_name || "Taym";
   const apps = [
-    { href: "/school", icon: "📚", title: d.schoolApp, sub: d.schoolAppSub, bg: "linear-gradient(160deg,#FFB347,#F27D26)" },
+    { href: "/school-v2", icon: "📚", title: d.schoolApp, sub: lang === "ar" ? "راجع وتعلم" : "Review, learn and complete homework", bg: "linear-gradient(160deg,#FFB347,#F27D26)" },
     { href: "/day", icon: "🗓️", title: d.dayApp, sub: d.dayAppSub, bg: "linear-gradient(160deg,#5AC8FA,#2457C5)" },
     { href: "/books", icon: "📚", title: lang === "ar" ? "مكتبتي" : "My Library", sub: lang === "ar" ? "اقرأ واجمع كتبك" : "Read and grow your bookshelf", bg: "linear-gradient(160deg,#65C98C,#1E8E4E)" },
   ];
