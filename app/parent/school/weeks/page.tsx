@@ -41,16 +41,17 @@ export default function WeeksPage() {
               const start = weekStartOf(n, week1!);
               const w = weeks.find((x) => x.start_date === start) ?? null;
               const isNow = start === weekStartFor(today);
-              const number = w?.week_number ?? (weeks.some(x => x.week_number === n && x.start_date !== start) ? null : n);
+              const holiday = !w && (start === '2026-11-22' || start === '2026-11-29');
+              const number = w?.week_number ?? (start >= '2026-12-06' ? n - 1 : n);
               return (
                 <Link key={n} href={isNow ? "/parent/school" : `/parent/school?week=${start}`}
                   className={`flex items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm ${isNow ? "border-accent" : "border-line"}`}>
                   <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${w ? "bg-green" : "bg-line"}`} />
-                  <b>{d.parentTitle} {number ?? '—'}</b>
+                  <b>{holiday ? (lang === 'ar' ? 'إجازة' : 'Holiday') : `${d.parentTitle} ${number}`}</b>
                   <span className="text-ink-2">{formatDate(start, lang)} – {formatDate(w?.end_date ?? addDays(start, 4), lang)}</span>
                   <span className="ms-auto text-xs text-ink-2">
                     {isNow && <span className="me-1 rounded-full bg-accent-soft px-2 py-0.5 font-bold text-accent">{d.today}</span>}
-                    {w ? `${d.fetched} ${formatDate(w.created_at.slice(0, 10), lang)}` : `⏳ ${d.waiting}`}
+                    {holiday ? (lang === 'ar' ? 'لا توجد دراسة' : 'No school') : w ? `${d.fetched} ${formatDate(w.created_at.slice(0, 10), lang)}` : `⏳ ${d.waiting}`}
                   </span>
                 </Link>
               );
