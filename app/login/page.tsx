@@ -20,7 +20,7 @@ export default function LoginPage() {
   useEffect(() => { fetch("/api/pin-login").then((r) => r.json()).then((j) => setPinEnabled(!!j.enabled)).catch(() => setPinEnabled(false)); }, []);
   useEffect(() => { if (pinEnabled && usePin) pinRef.current?.focus(); }, [pinEnabled, usePin]);
 
-  function done() { router.replace("/"); router.refresh(); }
+  function done() { router.replace(new URLSearchParams(window.location.search).get("next") === "/school-v2" ? "/school-v2" : "/"); router.refresh(); }
   async function submitPin(value: string) {
     setBusy(true); setError(null);
     const res = await fetch("/api/pin-login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: value }) });
