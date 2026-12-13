@@ -9,6 +9,13 @@ space:["🪐","Space & Astronomy"],earth:["🌋","Earth & Geology"],weather:["�
 type Badge=(typeof catalog)[number]["badges"][number];
 type Progress={checked:string[];status:"in_progress"|"awaiting_review"|"earned";earned_at?:string|null};
 const tones=["#e6edf9","#e8f5e9","#fff0d7","#f1e7fa","#dff3f5"];
+function missionIcon(text:string){
+ const t=text.toLowerCase();
+ const rules:[RegExp,string][]=[
+ [/\b(read|book|article|research)\b/,"📖"],[/\b(watch|video|film)\b/,"🎬"],[/\b(draw|sketch|paint|colour|color|illustrate)\b/,"🎨"],[/\b(write|record|list|label)\b/,"✏️"],[/\b(build|make|create|construct|assemble)\b/,"🛠️"],[/\b(experiment|test|mix)\b/,"🧪"],[/\b(observe|look|find|identify|spot|explore)\b/,"🔍"],[/\b(measure|count|compare|calculate)\b/,"📏"],[/\b(explain|tell|discuss|describe|share|ask)\b/,"💬"],[/\b(practice|try|demonstrate|show)\b/,"🎯"]];
+ return rules.find(([pattern])=>pattern.test(t))?.[1]??"⭐";
+}
+function MissionArt({text}:{text:string}){const emoji=missionIcon(text),art=fluentArt[emoji];return <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/80 text-2xl">{art?<img alt="" src={"data:image/png;base64,"+art} className="h-8 w-8 object-contain"/>:emoji}</span>;}
 function BadgeArt({id,earned=false,large=false}:{id:string;earned?:boolean;large?:boolean}){
  const emoji=badgeEmoji[id]??"🧭",art=fluentArt[emoji];
  return <span className={`relative mx-auto grid shrink-0 place-items-center rounded-full border-[3px] ${large?"h-28 w-28":"h-20 w-20"} ${earned?"border-amber-500 bg-gradient-to-br from-yellow-100 to-amber-300 shadow-md":"border-slate-200 bg-gradient-to-br from-white to-indigo-50"}`}>
@@ -22,24 +29,31 @@ export default function Quest(){
  const group=catalog.find(c=>c.category===category),p=selected?progress[selected.id]:undefined;
  function back(){if(selected)setSelected(null);else {setCategory(null);setCollection(false);}}
  const [loading,setLoading]=useState(true),[saveError,setSaveError]=useState(""),[saving,setSaving]=useState(false);const pending=useRef(false);
+ const [optimistic,setOptimistic]=useState<Record<string,{checked:boolean;seq:number}>>({}); const edits=useRef<Record<string,{checked:boolean;seq:number}>>({}),sequence=useRef(0),queue=useRef<Promise<void>>(Promise.resolve()),queued=useRef(0);
+ function isChecked(id:string){return optimistic[`${selected?.id}:${id}`]?.checked??p?.checked.includes(id)??false;}
  async function load(){setLoading(true);setSaveError("");try{const response=await fetch("/api/quest",{cache:"no-store"});const data=await response.json();if(!response.ok)throw Error(data.error||"Could not load progress.");setProgress(data.progress);setParent(data.parent===true);}catch(e){setSaveError(e instanceof Error?e.message:"Could not load progress.");}finally{setLoading(false);}}
  useEffect(()=>{void load();},[]);
  async function action(body:Record<string,unknown>){const response=await fetch("/api/quest",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const data=await response.json();if(!response.ok)throw Error(data.error||"Could not save progress.");return data;}
- async function save(body:Record<string,unknown>,award=false){if(!selected||pending.current||loading)return;pending.current=true;setSaving(true);setSaveError("");try{const data=await action({...body,badgeId:selected.id});setProgress(v=>({...v,[selected.id]:data.progress}));if(award)setCelebrate(true);}catch(e){setSaveError(e instanceof Error?e.message:"Could not save progress.");}finally{pending.current=false;setSaving(false);}}
- function toggle(id:string){if(p?.status==="earned"||p?.status==="awaiting_review")return;void save({action:"toggle",requirementId:id,checked:!p?.checked.includes(id)});}
+ async function save(body:Record<string,unknown>,award=false){if(!selected||pending.current||queued.current||loading)return;pending.current=true;setSaving(true);setSaveError("");try{const data=await action({...body,badgeId:selected.id});setProgress(v=>({...v,[selected.id]:data.progress}));if(award)setCelebrate(true);}catch(e){setSaveError(e instanceof Error?e.message:"Could not save progress.");}finally{pending.current=false;setSaving(false);}}
+ function toggle(id:string){
+ if(!selected||loading||pending.current||p?.status==="earned"||p?.status==="awaiting_review")return;
+ const badgeId=selected.id,key=badgeId+":"+id,checked=!(edits.current[key]?.checked??p?.checked.includes(id)??false),seq=++sequence.current;
+ edits.current={...edits.current,[key]:{checked,seq}};setOptimistic(edits.current);queued.current++;setSaving(true);setSaveError("");
+ queue.current=queue.current.then(async()=>{try{const data=await action({action:"toggle",badgeId,requirementId:id,checked});setProgress(v=>({...v,[badgeId]:data.progress}));}catch(e){setSaveError(e instanceof Error?e.message:"Could not save progress.");}finally{if(edits.current[key]?.seq===seq){const next={...edits.current};delete next[key];edits.current=next;setOptimistic(next);}queued.current--;if(!queued.current)setSaving(false);}});
+ }
  function request(){void save({action:"request"});}
  async function unlockParent(){setBusy(true);setError("");try{await action({action:"unlock",password});setParent(true);setUnlock(false);}catch(e){setError(e instanceof Error?e.message:"Unable to unlock.");}finally{setPassword("");setBusy(false);}}
  async function lockParent(){setParent(false);try{await action({action:"lock"});}catch{setSaveError("Unable to close parent access. Retry before leaving the device.");}}
  function review(approve:boolean){if(!parent||p?.status!=="awaiting_review")return;void save({action:approve?"approve":"return"},approve);}
  function tile(b:Badge){const state=progress[b.id];return <button key={b.id} onClick={()=>setSelected(b)} className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-3xl border border-line bg-white p-4 text-center shadow-sm active:scale-95"><BadgeArt id={b.id} earned={state?.status==="earned"}/><span className="font-display text-lg font-extrabold">{b.title}</span><span className="text-sm text-ink-2">{state?.status==="earned"?"Earned":state?.status==="awaiting_review"?"Ready for parent":state?state.checked.length+"/"+b.requirements.length:"Discover"}</span></button>}
  return <main className="min-h-dvh bg-kid px-4 py-5 sm:px-6"><div className="mx-auto max-w-5xl">
- <KidTop title="🧭 My Quest" actions={<button className={kidBtn+" text-sm"} onClick={()=>parent?void lockParent():setUnlock(true)}>{parent?"🔓 Lock":"🔒 Parents"}</button>}/>
+ <KidTop title="🧭 My Quest" actions={<button className={kidBtn+" !px-3 !text-base"} aria-label={parent?"Lock parent access":"Unlock parent access"} onClick={()=>parent?void lockParent():setUnlock(true)}>{parent?"🔓":"🔒"}</button>}/>
  <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Development preview — draft activities. Not for live use.</p>
- {loading&&<p role="status" className="mt-3">Loading adventures…</p>}{saveError&&<div role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-red-800">{saveError} <button onClick={()=>void load()} className="underline">Reload</button></div>}{(category||selected||collection)&&<button onClick={back} className={kidBtn+" mt-4"}>← Back</button>}
+ {loading&&<p role="status" className="mt-3">Loading adventures…</p>}{saveError&&<div role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-red-800">{saveError} <button disabled={saving} onClick={()=>void load()} className="underline">Reload</button></div>}{(category||selected||collection)&&<button onClick={back} className={kidBtn+" mt-4"}>← Back</button>}
  {selected?<section className="mt-4 rounded-3xl bg-white p-5 shadow-sm">
  <div className="text-center"><BadgeArt id={selected.id} earned={p?.status==="earned"} large/><h2 className="mt-2 font-display text-3xl font-extrabold">{selected.title}</h2><p className="mt-2 text-lg">{selected.description}</p></div>
  <h3 className="mt-6 font-display text-xl font-extrabold">Your mission</h3>
- <div className="mt-3 grid gap-3">{selected.requirements.map(r=><label key={r.id} className="flex items-start gap-3 rounded-2xl bg-slate-50 p-4 text-lg"><input type="checkbox" checked={p?.checked.includes(r.id)??false} disabled={loading||saving||p?.status==="earned"||p?.status==="awaiting_review"} onChange={()=>toggle(r.id)} className="mt-1 h-6 w-6 shrink-0 accent-green-600"/><span>{r.text}</span></label>)}</div>
+ <div className="mt-3 grid gap-3">{selected.requirements.map(r=><label key={r.id} className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-3 text-lg transition-colors ${isChecked(r.id)?"border-violet-300 bg-violet-100":"border-violet-100 bg-violet-50"}`}><MissionArt text={r.text}/><span className="flex-1 leading-snug">{r.text}</span><input type="checkbox" checked={isChecked(r.id)} disabled={loading||p?.status==="earned"||p?.status==="awaiting_review"} onChange={()=>toggle(r.id)} className="h-6 w-6 shrink-0 accent-violet-600"/></label>)}</div>
  <details className="mt-4 rounded-xl border border-line p-3"><summary className="font-bold">What you need & safety</summary><p className="mt-2">{selected.materials}</p><p className="mt-2">{selected.safety_notes}</p></details>
  {p?.status==="earned"?<p className="mt-5 text-center text-xl font-bold text-green-700">🏅 Badge earned!</p>:p?.status==="awaiting_review"?<p className="mt-5 text-center font-bold text-amber-700">Ready for your parent!</p>:<button disabled={loading||saving||!selected.requirements.every(r=>p?.checked.includes(r.id))} onClick={request} className="mt-5 w-full rounded-2xl bg-indigo-600 p-4 text-xl font-bold text-white disabled:opacity-40">Ask my parent</button>}
  {parent&&p?.status==="awaiting_review"&&<div className="mt-4 rounded-2xl border border-indigo-200 p-4"><h3 className="font-bold">Parent review</h3><p className="my-2">{selected.parent_verification}</p><div className="flex flex-wrap gap-2"><button disabled={saving||loading} onClick={()=>review(true)} className="rounded-xl bg-green-700 px-4 py-3 font-bold text-white">Award badge</button><button disabled={saving||loading} onClick={()=>review(false)} className={kidBtn}>Try again</button></div></div>}
