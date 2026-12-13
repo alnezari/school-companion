@@ -9,13 +9,6 @@ space:["🪐","Space & Astronomy"],earth:["🌋","Earth & Geology"],weather:["�
 type Badge=(typeof catalog)[number]["badges"][number];
 type Progress={checked:string[];status:"in_progress"|"awaiting_review"|"earned";earned_at?:string|null};
 const tones=["#e6edf9","#e8f5e9","#fff0d7","#f1e7fa","#dff3f5"];
-function missionIcon(text:string){
- const t=text.toLowerCase();
- const rules:[RegExp,string][]=[
- [/\b(read|book|article|research)\b/,"📖"],[/\b(watch|video|film)\b/,"🎬"],[/\b(draw|sketch|paint|colour|color|illustrate)\b/,"🎨"],[/\b(write|record|list|label)\b/,"✏️"],[/\b(build|make|create|construct|assemble)\b/,"🛠️"],[/\b(experiment|test|mix)\b/,"🧪"],[/\b(observe|look|find|identify|spot|explore)\b/,"🔍"],[/\b(measure|count|compare|calculate)\b/,"📏"],[/\b(explain|tell|discuss|describe|share|ask)\b/,"💬"],[/\b(practice|try|demonstrate|show)\b/,"🎯"]];
- return rules.find(([pattern])=>pattern.test(t))?.[1]??"⭐";
-}
-function MissionArt({text}:{text:string}){const emoji=missionIcon(text),art=fluentArt[emoji];return <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/80 text-2xl">{art?<img alt="" src={"data:image/png;base64,"+art} className="h-8 w-8 object-contain"/>:emoji}</span>;}
 function BadgeArt({id,earned=false,large=false}:{id:string;earned?:boolean;large?:boolean}){
  const emoji=badgeEmoji[id]??"🧭",art=fluentArt[emoji];
  return <span className={`relative mx-auto grid shrink-0 place-items-center rounded-full border-[3px] ${large?"h-28 w-28":"h-20 w-20"} ${earned?"border-amber-500 bg-gradient-to-br from-yellow-100 to-amber-300 shadow-md":"border-slate-200 bg-gradient-to-br from-white to-indigo-50"}`}>
@@ -28,7 +21,7 @@ export default function Quest(){
  const all=catalog.flatMap(c=>c.badges),earned=all.filter(b=>progress[b.id]?.status==="earned"),active=all.filter(b=>progress[b.id]?.status==="in_progress"||progress[b.id]?.status==="awaiting_review");
  const group=catalog.find(c=>c.category===category),p=selected?progress[selected.id]:undefined;
  function back(){if(selected)setSelected(null);else {setCategory(null);setCollection(false);}}
- const [loading,setLoading]=useState(true),[saveError,setSaveError]=useState(""),[saving,setSaving]=useState(false);const pending=useRef(false);
+ const [loading,setLoading]=useState(true),[saveError,setSaveError]=useState(""),[saving,setSaving]=useState(false);const pending=useRef(false);const [requesting,setRequesting]=useState<string|null>(null);
  const [optimistic,setOptimistic]=useState<Record<string,{checked:boolean;seq:number}>>({}); const edits=useRef<Record<string,{checked:boolean;seq:number}>>({}),sequence=useRef(0),queue=useRef<Promise<void>>(Promise.resolve()),queued=useRef(0);
  function isChecked(id:string){return optimistic[`${selected?.id}:${id}`]?.checked??p?.checked.includes(id)??false;}
  async function load(){setLoading(true);setSaveError("");try{const response=await fetch("/api/quest",{cache:"no-store"});const data=await response.json();if(!response.ok)throw Error(data.error||"Could not load progress.");setProgress(data.progress);setParent(data.parent===true);}catch(e){setSaveError(e instanceof Error?e.message:"Could not load progress.");}finally{setLoading(false);}}
@@ -39,9 +32,15 @@ export default function Quest(){
  if(!selected||loading||pending.current||p?.status==="earned"||p?.status==="awaiting_review")return;
  const badgeId=selected.id,key=badgeId+":"+id,checked=!(edits.current[key]?.checked??p?.checked.includes(id)??false),seq=++sequence.current;
  edits.current={...edits.current,[key]:{checked,seq}};setOptimistic(edits.current);queued.current++;setSaving(true);setSaveError("");
- queue.current=queue.current.then(async()=>{try{const data=await action({action:"toggle",badgeId,requirementId:id,checked});setProgress(v=>({...v,[badgeId]:data.progress}));}catch(e){setSaveError(e instanceof Error?e.message:"Could not save progress.");}finally{if(edits.current[key]?.seq===seq){const next={...edits.current};delete next[key];edits.current=next;setOptimistic(next);}queued.current--;if(!queued.current)setSaving(false);}});
+ queue.current=queue.current.then(async()=>{try{const data=await action({action:"toggle",badgeId,requirementId:id,checked});setProgress(v=>({...v,[badgeId]:data.progress}));}catch(e){setSaveError(e instanceof Error?e.message:"Could not save progress.");}finally{if(edits.current[key]?.seq===seq){const next={...edits.current};delete next[key];edits.current=next;setOptimistic(next);}queued.current--;if(!queued.current&&!pending.current)setSaving(false);}});
  }
- function request(){void save({action:"request"});}
+ async function request(){
+ if(!selected||loading||pending.current||!selected.requirements.every(r=>isChecked(r.id)))return;
+ const badgeId=selected.id;pending.current=true;setRequesting(badgeId);setSaving(true);setSaveError("");
+ try{await queue.current;const data=await action({action:"request",badgeId});setProgress(v=>({...v,[badgeId]:data.progress}));}
+ catch(e){setSaveError(e instanceof Error?e.message:"Could not send request.");}
+ finally{pending.current=false;setRequesting(null);setSaving(false);}
+ }
  async function unlockParent(){setBusy(true);setError("");try{await action({action:"unlock",password});setParent(true);setUnlock(false);}catch(e){setError(e instanceof Error?e.message:"Unable to unlock.");}finally{setPassword("");setBusy(false);}}
  async function lockParent(){setParent(false);try{await action({action:"lock"});}catch{setSaveError("Unable to close parent access. Retry before leaving the device.");}}
  function review(approve:boolean){if(!parent||p?.status!=="awaiting_review")return;void save({action:approve?"approve":"return"},approve);}
@@ -53,9 +52,9 @@ export default function Quest(){
  {selected?<section className="mt-4 rounded-3xl bg-white p-5 shadow-sm">
  <div className="text-center"><BadgeArt id={selected.id} earned={p?.status==="earned"} large/><h2 className="mt-2 font-display text-3xl font-extrabold">{selected.title}</h2><p className="mt-2 text-lg">{selected.description}</p></div>
  <h3 className="mt-6 font-display text-xl font-extrabold">Your mission</h3>
- <div className="mt-3 grid gap-3">{selected.requirements.map(r=><label key={r.id} className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-3 text-lg transition-colors ${isChecked(r.id)?"border-violet-300 bg-violet-100":"border-violet-100 bg-violet-50"}`}><MissionArt text={r.text}/><span className="flex-1 leading-snug">{r.text}</span><input type="checkbox" checked={isChecked(r.id)} disabled={loading||p?.status==="earned"||p?.status==="awaiting_review"} onChange={()=>toggle(r.id)} className="h-6 w-6 shrink-0 accent-violet-600"/></label>)}</div>
+ <div className="mt-3 grid gap-3">{selected.requirements.map(r=><label key={r.id} className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-3 text-lg transition-colors ${isChecked(r.id)?"border-violet-300 bg-violet-100":"border-violet-100 bg-violet-50"}`}><input type="checkbox" checked={isChecked(r.id)} disabled={loading||requesting===selected.id||p?.status==="earned"||p?.status==="awaiting_review"} onChange={()=>toggle(r.id)} className="h-6 w-6 shrink-0 accent-violet-600"/><span className="flex-1 leading-snug">{r.text}</span></label>)}</div>
  <details className="mt-4 rounded-xl border border-line p-3"><summary className="font-bold">What you need & safety</summary><p className="mt-2">{selected.materials}</p><p className="mt-2">{selected.safety_notes}</p></details>
- {p?.status==="earned"?<p className="mt-5 text-center text-xl font-bold text-green-700">🏅 Badge earned!</p>:p?.status==="awaiting_review"?<p className="mt-5 text-center font-bold text-amber-700">Ready for your parent!</p>:<button disabled={loading||saving||!selected.requirements.every(r=>p?.checked.includes(r.id))} onClick={request} className="mt-5 w-full rounded-2xl bg-indigo-600 p-4 text-xl font-bold text-white disabled:opacity-40">Ask my parent</button>}
+ {p?.status==="earned"?<p className="mt-5 text-center text-xl font-bold text-green-700">🏅 Badge earned!</p>:p?.status==="awaiting_review"?<p className="mt-5 text-center font-bold text-amber-700">Ready for your parent!</p>:requesting===selected.id?<p role="status" className="mt-5 rounded-2xl bg-violet-100 p-4 text-center text-lg font-bold text-violet-800">✓ Sending to your parent…</p>:<button disabled={loading||requesting!==null||!selected.requirements.every(r=>isChecked(r.id))} onClick={request} className="mt-5 w-full rounded-2xl bg-indigo-600 p-4 text-xl font-bold text-white disabled:opacity-40">Ask my parent</button>}
  {parent&&p?.status==="awaiting_review"&&<div className="mt-4 rounded-2xl border border-indigo-200 p-4"><h3 className="font-bold">Parent review</h3><p className="my-2">{selected.parent_verification}</p><div className="flex flex-wrap gap-2"><button disabled={saving||loading} onClick={()=>review(true)} className="rounded-xl bg-green-700 px-4 py-3 font-bold text-white">Award badge</button><button disabled={saving||loading} onClick={()=>review(false)} className={kidBtn}>Try again</button></div></div>}
  </section>:collection?<section className="mt-5"><h2 className="font-display text-2xl font-extrabold">My badges</h2>{earned.length?<div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">{earned.map(tile)}</div>:<p className="mt-3 rounded-2xl bg-white p-6">Your collection starts with your first adventure!</p>}</section>:group?<section className="mt-5"><h2 className="font-display text-3xl font-extrabold">{categories[group.category]?.join(" ")}</h2><div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{group.badges.map(tile)}</div></section>:<>
  <div className="mt-5 rounded-[2rem] bg-gradient-to-br from-indigo-600 to-purple-700 p-6 text-white shadow-md"><h2 className="font-display text-3xl font-extrabold">Discover your world!</h2><p className="mt-2 text-lg">Explore, create and collect your achievements.</p><button onClick={()=>setCollection(true)} className="mt-4 rounded-2xl bg-white px-5 py-3 font-bold text-indigo-800">🏅 My badges · {earned.length}</button></div>
