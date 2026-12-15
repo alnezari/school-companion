@@ -1,0 +1,28 @@
+name: Explore location inspection
+on:
+  push:
+    branches: [feature/explore-activities-rebuild]
+    paths:
+      - '.github/workflows/explore-location-inspection.yml'
+      - 'scripts/explore/inspect_locations.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect provider and activity location evidence
+        run: |
+          set -o pipefail
+          python3 scripts/explore/inspect_locations.py | tee location-evidence.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: location-evidence
+          path: location-evidence.json
+          retention-days: 7
