@@ -1,0 +1,35 @@
+name: Explore swimming probe
+on:
+  push:
+    branches: [feature/explore-activities-rebuild]
+    paths:
+      - '.github/workflows/explore-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run read-only probe
+        run: |
+          set -o pipefail
+          python3 scripts/explore/swim_probe.py | tee probe-result.json
+      - name: Check evidence
+        run: |
+          python3 - <<'PY'
+          import json
+          with open('probe-result.json') as f:
+              rows = json.load(f)['verified_sample']
+          assert any(r.get('photo') and r.get('jpeg_verified') for r in rows), 'No verified photo'
+          assert any(r.get('road_km') is not None and r.get('driving_minutes') is not None for r in rows), 'No verified route'
+          print('Minimum photo and route evidence passed; inspect each branch separately.')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: swimming-probe-evidence
+          path: probe-result.json
+          retention-days: 7
