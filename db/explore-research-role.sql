@@ -1,0 +1,10 @@
+create role explore_researcher nologin noinherit;
+grant usage on schema explore to explore_researcher;
+grant select,insert,update on explore.providers,explore.activities,explore.research_runs to explore_researcher;
+create policy researcher_catalog on explore.providers for all to explore_researcher using(true) with check(true);
+create policy researcher_activities on explore.activities for all to explore_researcher using(true) with check(true);
+create policy researcher_runs on explore.research_runs for all to explore_researcher using(true) with check(true);
+create function explore.preserve_identity() returns trigger language plpgsql set search_path='' as $$ begin new.first_discovered_at:=old.first_discovered_at; if new.id<>old.id then raise exception 'Immutable ID';end if; if TG_TABLE_NAME='providers' then if new.identity_key<>old.identity_key then raise exception 'Immutable identity';end if; else if new.provider_id<>old.provider_id or new.activity_key<>old.activity_key then raise exception 'Immutable activity identity';end if;end if;return new;end $$;
+revoke all on function explore.preserve_identity() from public,anon,authenticated;
+create trigger preserve_identity before update on explore.providers for each row execute function explore.preserve_identity();
+create trigger preserve_identity before update on explore.activities for each row execute function explore.preserve_identity();
