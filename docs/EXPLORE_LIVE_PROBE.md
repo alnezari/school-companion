@@ -1,0 +1,9 @@
+# Explore live swimming pilot
+
+Reference: `scripts/swim_probe.py` (Astra's original script). Next.js implementation: `app/api/explore/swim-live/route.ts`. UI: `/parent/explore/lab/swimming`.
+
+Authenticated family-only, read-only pilot. No database writes, paid API keys or household coordinates. The three sample branch pages are AP Race Eurovillage, SLS Qurtubah (Habhab), and Al Qadsiah. Directory discovery reads the first Khobar providers page only. HTML extraction is source-specific and may break if markup changes. Photo URLs are extracted from the source page and rendered in the browser; the TypeScript pilot does not independently verify image bytes (unlike the Python reference). Image load failures show an explicit fallback. Confirm source image reuse permission before generalizing. The AP Race and SLS coordinates are sample pins from the reference, not independently verified on every request. Qadsiah coordinates depend on branch-specific markup. Contacts may require branch confirmation.
+
+OSRM public demo matrix is for occasional development tests only, not a production routing SLA. Routes use ICON Alrawabi public landmark, not home; no live traffic. Five-minute best-effort in-memory cache and concurrent request coalescing reduce repeated calls per instance. No automatic fetch on page load. Do not expand traffic before choosing a suitable routing service. No private coordinates sent to third parties.
+
+Acceptance: build READY; signed-in family opens pilot and clicks search; verify each source response, actual displayed photos, contacts, and route estimates; compare discovery candidates to original directory; verify unauthorized API requests fail. Missing fields and upstream errors remain visible. Do not claim a successful live test based on build alone. Existing Explore page, scheduler and database unchanged.
