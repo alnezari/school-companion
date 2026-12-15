@@ -4,14 +4,16 @@ import Link from "next/link";
 import {KidTop} from "@/components/KidTop";
 import evidence from "../../../scripts/explore/evidence/swimming-2026-12-15.json";
 import enrichment from "../../../scripts/explore/evidence/enrichment-2026-12-15.json";
+import routes from "../../../scripts/explore/evidence/routes-2026-12-15.json";
 
 type Place={id:string;name:string;area:string;tags:string[];categories:string[];photos:string[];phone:string|null;source:string;point:string|null;road_km:number|null;driving_minutes:number|null;notice?:string;description?:string|null;programs?:string[];website?:string};
 const labels:Record<string,string>={swim:"سباحة",karate:"كاراتيه",football:"كرة القدم"};
 const seed:Place[]=evidence.verified_sample.map((p,i)=>({id:String(i),name:p.name,area:["يوروفيليج، الخبر","قرطبة، الخبر","مدينة العمال، الخبر"][i],tags:["سباحة"],categories:["swim"],photos:p.photo?[p.photo]:[],phone:p.phone,source:p.source,point:p.point,road_km:p.road_km,driving_minutes:p.driving_minutes,notice:p.notice}));
 const expanded:Place[]=enrichment.profiles.map(p=>({id:p.id,name:p.name,area:"الخبر",tags:p.categories.map(x=>labels[x]||x),categories:p.categories,photos:p.photos.map(x=>x.url),phone:p.phone,source:p.source,point:p.point,road_km:p.road_km,driving_minutes:p.driving_minutes,description:p.description,programs:p.programs.map(x=>x.name),website:p.websites.find(x=>!x.includes("instagram.com"))}));
-const sls=expanded.find(p=>p.id==="/places/sls-sports-academy-qurtubah-khobar");
+const routed=expanded.map(p=>{const route=routes.rows.find(x=>x.id===p.id);return route?{...p,point:route.point,road_km:route.road_km,driving_minutes:route.driving_minutes}:p});
+const sls=routed.find(p=>p.id==="/places/sls-sports-academy-qurtubah-khobar");
 const sameSls=!!sls&&sls.phone===seed[1].phone;
-const places:Place[]=[...seed.filter(p=>p.id!=="1"||!sameSls),...expanded.map(p=>sameSls&&p===sls?{...p,id:"1",point:seed[1].point,road_km:seed[1].road_km,driving_minutes:seed[1].driving_minutes,photos:[...new Set([...p.photos,...seed[1].photos])]}:p)];
+const places:Place[]=[...seed.filter(p=>p.id!=="1"||!sameSls),...routed.map(p=>sameSls&&p===sls?{...p,id:"1",point:seed[1].point,road_km:seed[1].road_km,driving_minutes:seed[1].driving_minutes,photos:[...new Set([...p.photos,...seed[1].photos])]}:p)];
 const categories=[["all","الكل","🧭"],["swim","سباحة","🏊"],["karate","كاراتيه","🥋"],["football","كرة القدم","⚽"],["gym","جمباز","🤸"],["tennis","تنس","🎾"],["horse","فروسية","🐎"],["art","فنون","🎨"],["music","موسيقى","🎹"],["chess","شطرنج","♟️"],["stem","علوم وتقنية","🤖"],["martial","فنون قتالية","🥊"]];
 const paths:Record<string,string>={heart:"M12 20S3 14 3 8a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6-9 12-9 12Z",phone:"M22 16.9v3a2 2 0 0 1-2.2 2A19 19 0 0 1 3 5.2 2 2 0 0 1 5 3h3l2 5-2.5 2a15 15 0 0 0 6.5 6.5l2-2.5z",route:"m3 11 19-8-8 19-2-9-9-2Z",web:"M3 12h18M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0c-5 5-5 13 0 18 5-5 5-13 0-18",search:"m21 21-5-5M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0",close:"m6 6 12 12M18 6 6 18"};
 function Icon({name,filled=false}:{name:string;filled?:boolean}){return <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill={filled?"currentColor":"none"} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>}
