@@ -1,0 +1,877 @@
+{
+  "run_id": 49607624868,
+  "profiles": [
+    {
+      "id": "/places/alhilal-academy-khobar",
+      "name": "أكاديمية الهلال – فرع الخبر",
+      "source": "https://habhab.net/places/alhilal-academy-khobar",
+      "categories": [
+        "football"
+      ],
+      "description": "فرع أكاديمية نادي الهلال في مدارس منارات الخبر بحي قرطبة: برنامج تطوير كرة القدم للاعبين من 5 إلى 17 سنة بثلاث حصص أسبوعياً.",
+      "phone": "+966581037821",
+      "websites": [
+        "https://www.alhilalacademy.com/"
+      ],
+      "programs": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "url": "https://habhab.net/activities/alhilal-khobar-personal-training",
+          "name": "التدريب الشخصي لكرة القدم"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "url": "https://habhab.net/activities/alhilal-khobar-academy-training",
+          "name": "برنامج تدريب أكاديمية الهلال لكرة القدم"
+        }
+      ],
+      "photos": [
+        {
+          "url": "https://habhab.net/uploads/activity-cover/c0a4df90-e6fc-4571-bcec-15c3557ade27.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "التدريب الشخصي لكرة القدم",
+          "source": "https://habhab.net/places/alhilal-academy-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/f013a3bd-3b35-4bd8-b40b-a92b7d27b2d4.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "برنامج تدريب أكاديمية الهلال لكرة القدم",
+          "source": "https://habhab.net/places/alhilal-academy-khobar"
+        }
+      ],
+      "point": null,
+      "road_km": null,
+      "driving_minutes": null,
+      "location_status": "unknown",
+      "checked_at": "2026-12-15T17:51:47.581664+00:00"
+    },
+    {
+      "id": "/places/alpha-dojo-karate-sadafah-khobar",
+      "name": "ألفا دوجو للكاراتيه (Alpha Dojo) – الصدفة، الخبر",
+      "source": "https://habhab.net/places/alpha-dojo-karate-sadafah-khobar",
+      "categories": [
+        "karate"
+      ],
+      "description": "نادي فنون قتالية متخصص في كاراتيه الكيوكوشن، يدرب الأطفال في حي الصدفة على طريق الملك فيصل بالخبر.",
+      "phone": "+966559744921",
+      "websites": [
+        "https://www.instagram.com/alphadojo"
+      ],
+      "programs": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "url": "https://habhab.net/activities/alpha-dojo-kids-kyokushin-karate-sadafah-khobar",
+          "name": "كاراتيه كيوكوشن للأطفال – ألفا دوجو"
+        }
+      ],
+      "photos": [
+        {
+          "url": "https://habhab.net/uploads/provider-cover/c3b60dc9-db1e-4e6a-ac8c-7d80b219facb.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من ألفا دوجو للكاراتيه (Alpha Dojo) – الصدفة، الخبر - مقدّم نشاط في الخبر",
+          "source": "https://habhab.net/places/alpha-dojo-karate-sadafah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/17427c3d-d5c1-4801-8ecb-6301adc5bf2c.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "كاراتيه كيوكوشن للأطفال – ألفا دوجو",
+          "source": "https://habhab.net/places/alpha-dojo-karate-sadafah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/provider-cover/77ae902b-e267-45fa-9be9-bef303304d81.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من ألفا دوجو للكاراتيه (Alpha Dojo) – الصدفة، الخبر",
+          "source": "https://habhab.net/places/alpha-dojo-karate-sadafah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/provider-cover/bc2e15c7-9c54-4559-be06-8f2de6236268.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من ألفا دوجو للكاراتيه (Alpha Dojo) – الصدفة، الخبر",
+          "source": "https://habhab.net/places/alpha-dojo-karate-sadafah-khobar"
+        }
+      ],
+      "point": null,
+      "road_km": null,
+      "driving_minutes": null,
+      "location_status": "unknown",
+      "checked_at": "2026-12-15T17:51:49.388275+00:00"
+    },
+    {
+      "id": "/places/aprace-swimming-academy-isg-khobar",
+      "name": "أكاديمية إيه بي ريس للسباحة – مدارس المجموعة العالمية (الخبر)",
+      "source": "https://habhab.net/places/aprace-swimming-academy-isg-khobar",
+      "categories": [
+        "swim"
+      ],
+      "description": "فرع أكاديمية إيه بي ريس للسباحة في مسبح مدارس المجموعة العالمية (ISG) بالخبر، بمسار تعليمي من سباحة الرضع حتى فرق المنافسة.",
+      "phone": "+966112523225",
+      "websites": [
+        "https://apraceswimming.com/"
+      ],
+      "programs": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "url": "https://habhab.net/activities/aprace-isg-squads",
+          "name": "فرق السباحة التنافسية"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "url": "https://habhab.net/activities/aprace-isg-learn-to-swim",
+          "name": "برنامج تعلم السباحة (7 مستويات)"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "url": "https://habhab.net/activities/aprace-isg-preschool",
+          "name": "سباحة ما قبل المدرسة (3–4 سنوات)"
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "url": "https://habhab.net/activities/aprace-isg-parent-baby",
+          "name": "سباحة الأهل والرضيع"
+        }
+      ],
+      "photos": [
+        {
+          "url": "https://habhab.net/uploads/activity-cover/6696d515-c5f8-40c1-b0d4-e3a83817b375.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "فرق السباحة التنافسية",
+          "source": "https://habhab.net/places/aprace-swimming-academy-isg-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/6d498d8d-26db-444d-99b9-f85b520d40a6.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "برنامج تعلم السباحة (7 مستويات)",
+          "source": "https://habhab.net/places/aprace-swimming-academy-isg-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/b8d01184-33a7-46f1-8582-2e7be18bf319.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "سباحة ما قبل المدرسة (3–4 سنوات)",
+          "source": "https://habhab.net/places/aprace-swimming-academy-isg-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/c64557e6-2c97-44c5-8d88-e7f27ceac15b.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "سباحة الأهل والرضيع",
+          "source": "https://habhab.net/places/aprace-swimming-academy-isg-khobar"
+        }
+      ],
+      "point": null,
+      "road_km": null,
+      "driving_minutes": null,
+      "location_status": "unknown",
+      "checked_at": "2026-12-15T17:51:50.408124+00:00"
+    },
+    {
+      "id": "/places/drizzle-swimming-academy-aqrabiyah-khobar",
+      "name": "أكاديمية رذاذ لتعليم السباحة (Drizzle Swimming Academy) – العقربية، الخبر",
+      "source": "https://habhab.net/places/drizzle-swimming-academy-aqrabiyah-khobar",
+      "categories": [
+        "swim"
+      ],
+      "description": "أكاديمية لتعليم السباحة في مسبح داخلي بحي العقربية بالخبر، بمدربين ومدربات ومجموعات صغيرة.",
+      "phone": "+966581560637",
+      "websites": [
+        "https://instagram.com/drizzleswimming.ksa"
+      ],
+      "programs": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "url": "https://habhab.net/activities/drizzle-kids-swimming-lessons-aqrabiyah-khobar",
+          "name": "تعليم السباحة للأطفال – أكاديمية رذاذ"
+        }
+      ],
+      "photos": [
+        {
+          "url": "https://habhab.net/uploads/provider-cover/bd86efff-a28d-4ae5-88c6-7b3cd1c1d428.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من أكاديمية رذاذ لتعليم السباحة (Drizzle Swimming Academy) – العقربية، الخبر - مقدّم نشاط في الخبر",
+          "source": "https://habhab.net/places/drizzle-swimming-academy-aqrabiyah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/6277df3b-3726-4f01-9a69-6149a7bff275.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "تعليم السباحة للأطفال – أكاديمية رذاذ",
+          "source": "https://habhab.net/places/drizzle-swimming-academy-aqrabiyah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/provider-cover/bc4abaf7-f43a-4e75-ab21-805fb4f1d780.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من أكاديمية رذاذ لتعليم السباحة (Drizzle Swimming Academy) – العقربية، الخبر",
+          "source": "https://habhab.net/places/drizzle-swimming-academy-aqrabiyah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/provider-cover/335c0c6e-2f8d-4a2f-a198-e9992e589066.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من أكاديمية رذاذ لتعليم السباحة (Drizzle Swimming Academy) – العقربية، الخبر",
+          "source": "https://habhab.net/places/drizzle-swimming-academy-aqrabiyah-khobar"
+        }
+      ],
+      "point": null,
+      "road_km": null,
+      "driving_minutes": null,
+      "location_status": "unknown",
+      "checked_at": "2026-12-15T17:51:52.732809+00:00"
+    },
+    {
+      "id": "/places/eagle-academy-khobar",
+      "name": "إيقل أكاديمي – الخبر (Eagle Academy)",
+      "source": "https://habhab.net/places/eagle-academy-khobar",
+      "categories": [
+        "swim"
+      ],
+      "description": "أكاديمية رياضية في حي الجوهرة بالخبر تقدم السباحة والجمباز وكرة السلة والطائرة والترايثلون والغوص والبولينج، وبرامج ومعسكرات للأطفال من 4 إلى 15 سنة.",
+      "phone": "0547892477",
+      "websites": [
+        "https://theeagles.academy"
+      ],
+      "programs": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "url": "https://habhab.net/activities/eagle-academy-bowling",
+          "name": "برنامج البولينج – إيقل أكاديمي"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "url": "https://habhab.net/activities/eagle-academy-scuba-diving",
+          "name": "برنامج الغوص – إيقل أكاديمي"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "url": "https://habhab.net/activities/eagle-academy-triathlon",
+          "name": "برنامج الترايثلون – إيقل أكاديمي"
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "url": "https://habhab.net/activities/eagle-academy-volleyball",
+          "name": "برنامج الكرة الطائرة – إيقل أكاديمي"
+        },
+        {
+          "@type": "ListItem",
+          "position": 5,
+          "url": "https://habhab.net/activities/eagle-academy-basketball",
+          "name": "برنامج كرة السلة – إيقل أكاديمي"
+        },
+        {
+          "@type": "ListItem",
+          "position": 6,
+          "url": "https://habhab.net/activities/eagle-academy-gymnastics",
+          "name": "برنامج الجمباز – إيقل أكاديمي"
+        },
+        {
+          "@type": "ListItem",
+          "position": 7,
+          "url": "https://habhab.net/activities/eagle-academy-swimming",
+          "name": "برنامج السباحة – إيقل أكاديمي"
+        },
+        {
+          "@type": "ListItem",
+          "position": 8,
+          "url": "https://habhab.net/activities/eagle-academy-sports-camps",
+          "name": "المعسكرات والعيادات الرياضية – إيقل أكاديمي"
+        },
+        {
+          "@type": "ListItem",
+          "position": 9,
+          "url": "https://habhab.net/activities/eagle-academy-youth-development",
+          "name": "برنامج تنمية الناشئين – إيقل أكاديمي"
+        }
+      ],
+      "photos": [],
+      "point": null,
+      "road_km": null,
+      "driving_minutes": null,
+      "location_status": "unknown",
+      "checked_at": "2026-12-15T17:51:50.664988+00:00"
+    },
+    {
+      "id": "/places/ko-dojo-karate-aqrabiyah-khobar",
+      "name": "كي أو دوجو للكاراتيه (K.O. Dojo) – العقربية، الخبر",
+      "source": "https://habhab.net/places/ko-dojo-karate-aqrabiyah-khobar",
+      "categories": [
+        "karate"
+      ],
+      "description": "نادي كاراتيه للأولاد في حي العقربية بالخبر، بنظام الأحزمة ومشاركات في البطولات، بإشراف الكابتن أبو سفيان.",
+      "phone": "+966541613123",
+      "websites": [],
+      "programs": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "url": "https://habhab.net/activities/ko-dojo-boys-karate-aqrabiyah-khobar",
+          "name": "كاراتيه للأولاد – كي أو دوجو"
+        }
+      ],
+      "photos": [
+        {
+          "url": "https://habhab.net/uploads/provider-cover/67d549fe-91a0-46af-8367-54320442158d.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من كي أو دوجو للكاراتيه (K.O. Dojo) – العقربية، الخبر - مقدّم نشاط في الخبر",
+          "source": "https://habhab.net/places/ko-dojo-karate-aqrabiyah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/5fb969ec-89e4-4f1e-a62e-0815dc3ed655.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "كاراتيه للأولاد – كي أو دوجو",
+          "source": "https://habhab.net/places/ko-dojo-karate-aqrabiyah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/provider-cover/21dfbbae-df6f-4bc6-b28a-409ee003f625.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من كي أو دوجو للكاراتيه (K.O. Dojo) – العقربية، الخبر",
+          "source": "https://habhab.net/places/ko-dojo-karate-aqrabiyah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/provider-cover/0d937a98-8494-4c0a-94d7-a30a3c01b8e7.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من كي أو دوجو للكاراتيه (K.O. Dojo) – العقربية، الخبر",
+          "source": "https://habhab.net/places/ko-dojo-karate-aqrabiyah-khobar"
+        }
+      ],
+      "point": null,
+      "road_km": null,
+      "driving_minutes": null,
+      "location_status": "unknown",
+      "checked_at": "2026-12-15T17:51:55.444610+00:00"
+    },
+    {
+      "id": "/places/motivex-academy-khobar",
+      "name": "أكاديمية موتيفكس للسباحة والكاراتيه (MOTIVEX)",
+      "source": "https://habhab.net/places/motivex-academy-khobar",
+      "categories": [
+        "karate",
+        "swim"
+      ],
+      "description": "أكاديمية سباحة وكاراتيه للأطفال في الخبر (حي الثقبة)، تبني الثقة والانضباط ومهارات الحياة بإشراف مدربين معتمدين، للأعمار من 4 إلى 16 سنة.",
+      "phone": "+966548790907",
+      "websites": [
+        "https://motivex-opal.vercel.app/"
+      ],
+      "programs": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "url": "https://habhab.net/activities/motivex-competition-track",
+          "name": "مسار المنافسات"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "url": "https://habhab.net/activities/motivex-beginner-classes",
+          "name": "فصول المبتدئين (سباحة وكاراتيه)"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "url": "https://habhab.net/activities/motivex-kids-karate",
+          "name": "الكاراتيه للأطفال"
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "url": "https://habhab.net/activities/motivex-kids-swimming",
+          "name": "السباحة للأطفال"
+        }
+      ],
+      "photos": [
+        {
+          "url": "https://habhab.net/uploads/activity-cover/a9d352e0-4315-47f7-803b-d5a087646d08.png",
+          "type": "png",
+          "kind": "activity",
+          "caption": "مسار المنافسات",
+          "source": "https://habhab.net/places/motivex-academy-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/ed83c2b4-db00-4c8c-9cbd-a0b41d248e39.png",
+          "type": "png",
+          "kind": "activity",
+          "caption": "فصول المبتدئين (سباحة وكاراتيه)",
+          "source": "https://habhab.net/places/motivex-academy-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/462770d4-f1e9-4bb4-b648-06d530edc41b.png",
+          "type": "png",
+          "kind": "activity",
+          "caption": "الكاراتيه للأطفال",
+          "source": "https://habhab.net/places/motivex-academy-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/f922c89d-ef23-429b-8c1f-aa8dadbdfa38.png",
+          "type": "png",
+          "kind": "activity",
+          "caption": "السباحة للأطفال",
+          "source": "https://habhab.net/places/motivex-academy-khobar"
+        }
+      ],
+      "point": null,
+      "road_km": null,
+      "driving_minutes": null,
+      "location_status": "unknown",
+      "checked_at": "2026-12-15T17:51:59.760915+00:00"
+    },
+    {
+      "id": "/places/pulsefit-khobar",
+      "name": "بلس فت – الخبر (PulseFit)",
+      "source": "https://habhab.net/places/pulsefit-khobar",
+      "categories": [
+        "karate",
+        "swim"
+      ],
+      "description": "نادي رياضي في الخبر يقدّم للأطفال: كاراتيه، تايكوندو، كيك بوكسينغ، سباحة، باليه، جمباز، باركور ولياقة وزومبا، إضافة إلى برامج للسيدات.",
+      "phone": "0138228414",
+      "websites": [
+        "https://pulsefitksa.com"
+      ],
+      "programs": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "url": "https://habhab.net/activities/pulsefit-khobar-530",
+          "name": "اللياقة البدنية للأطفال – بلس فت"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "url": "https://habhab.net/activities/pulsefit-khobar-529",
+          "name": "اللياقة والزومبا للأطفال – بلس فت"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "url": "https://habhab.net/activities/pulsefit-khobar-537",
+          "name": "الباركور للأطفال – بلس فت"
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "url": "https://habhab.net/activities/pulsefit-khobar-535",
+          "name": "الجمباز للأطفال (3–12) – بلس فت"
+        },
+        {
+          "@type": "ListItem",
+          "position": 5,
+          "url": "https://habhab.net/activities/pulsefit-khobar-517",
+          "name": "الجمباز للأطفال (3–14) – بلس فت"
+        },
+        {
+          "@type": "ListItem",
+          "position": 6,
+          "url": "https://habhab.net/activities/pulsefit-khobar-515",
+          "name": "الباليه للأطفال – بلس فت"
+        },
+        {
+          "@type": "ListItem",
+          "position": 7,
+          "url": "https://habhab.net/activities/pulsefit-khobar-536",
+          "name": "السباحة للبنات – بلس فت"
+        },
+        {
+          "@type": "ListItem",
+          "position": 8,
+          "url": "https://habhab.net/activities/pulsefit-khobar-513",
+          "name": "السباحة للأطفال – بلس فت"
+        },
+        {
+          "@type": "ListItem",
+          "position": 9,
+          "url": "https://habhab.net/activities/pulsefit-khobar-516",
+          "name": "الكيك بوكسينغ للأطفال – بلس فت"
+        },
+        {
+          "@type": "ListItem",
+          "position": 10,
+          "url": "https://habhab.net/activities/pulsefit-khobar-514",
+          "name": "التايكوندو للأطفال – بلس فت"
+        },
+        {
+          "@type": "ListItem",
+          "position": 11,
+          "url": "https://habhab.net/activities/pulsefit-khobar-512",
+          "name": "الكاراتيه للأطفال – بلس فت"
+        }
+      ],
+      "photos": [
+        {
+          "url": "https://habhab.net/uploads/activity-cover/8aaecd6d-8d4b-43af-b840-59252475d00d.png",
+          "type": "png",
+          "kind": "activity",
+          "caption": "اللياقة البدنية للأطفال – بلس فت",
+          "source": "https://habhab.net/places/pulsefit-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/86268038-a65e-4601-9c83-2402b4dd8767.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "اللياقة والزومبا للأطفال – بلس فت",
+          "source": "https://habhab.net/places/pulsefit-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/d4978c94-0350-4988-8772-07532ae164bd.png",
+          "type": "png",
+          "kind": "activity",
+          "caption": "الباركور للأطفال – بلس فت",
+          "source": "https://habhab.net/places/pulsefit-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/a51f9a1f-40be-4cf4-9693-6184d730868a.png",
+          "type": "png",
+          "kind": "activity",
+          "caption": "الجمباز للأطفال (3–12) – بلس فت",
+          "source": "https://habhab.net/places/pulsefit-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/1d78c13b-a72f-44e0-a7c8-7b99183be980.png",
+          "type": "png",
+          "kind": "activity",
+          "caption": "الجمباز للأطفال (3–14) – بلس فت",
+          "source": "https://habhab.net/places/pulsefit-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/3786f22e-0d4c-4a46-be89-2d75ee4285b9.png",
+          "type": "png",
+          "kind": "activity",
+          "caption": "الباليه للأطفال – بلس فت",
+          "source": "https://habhab.net/places/pulsefit-khobar"
+        }
+      ],
+      "point": null,
+      "road_km": null,
+      "driving_minutes": null,
+      "location_status": "unknown",
+      "checked_at": "2026-12-15T17:52:04.493189+00:00"
+    },
+    {
+      "id": "/places/sama-academy-football-sports-city-khobar",
+      "name": "أكاديمية سما لكرة القدم (Sama Academy) – المدينة الرياضية، الخبر",
+      "source": "https://habhab.net/places/sama-academy-football-sports-city-khobar",
+      "categories": [
+        "football"
+      ],
+      "description": "أكاديمية كرة قدم للأطفال والناشئين من 4 إلى 16 سنة على طريق الملك فهد بالمدينة الرياضية في الخبر.",
+      "phone": "+966534252612",
+      "websites": [
+        "https://samafba.com/ar"
+      ],
+      "programs": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "url": "https://habhab.net/activities/sama-academy-kids-football-sports-city-khobar",
+          "name": "تدريب كرة القدم للأطفال والناشئين – أكاديمية سما"
+        }
+      ],
+      "photos": [
+        {
+          "url": "https://habhab.net/uploads/provider-cover/edff6550-39ed-4c76-89e2-83dd9220b352.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من أكاديمية سما لكرة القدم (Sama Academy) – المدينة الرياضية، الخبر - مقدّم نشاط في الخبر",
+          "source": "https://habhab.net/places/sama-academy-football-sports-city-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/238b2871-c510-4ea7-b552-8922d44d6628.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "تدريب كرة القدم للأطفال والناشئين – أكاديمية سما",
+          "source": "https://habhab.net/places/sama-academy-football-sports-city-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/provider-cover/3a7f325b-bb6a-480a-9a26-e6f00e5c05b7.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من أكاديمية سما لكرة القدم (Sama Academy) – المدينة الرياضية، الخبر",
+          "source": "https://habhab.net/places/sama-academy-football-sports-city-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/provider-cover/b55b24ff-b530-4d4e-b71a-681c4176d062.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من أكاديمية سما لكرة القدم (Sama Academy) – المدينة الرياضية، الخبر",
+          "source": "https://habhab.net/places/sama-academy-football-sports-city-khobar"
+        }
+      ],
+      "point": null,
+      "road_km": null,
+      "driving_minutes": null,
+      "location_status": "unknown",
+      "checked_at": "2026-12-15T17:52:00.971572+00:00"
+    },
+    {
+      "id": "/places/sls-sports-academy-qurtubah-khobar",
+      "name": "أكاديمية SLS الرياضية (SLS Sports Academy) – قرطبة، الخبر",
+      "source": "https://habhab.net/places/sls-sports-academy-qurtubah-khobar",
+      "categories": [
+        "karate",
+        "swim"
+      ],
+      "description": "أكاديمية رياضية في حي قرطبة بالخبر تقدم دروس سباحة وجمباز وكاراتيه وكيك بوكسينغ للأولاد والبنات بإشراف مدربين ومدربات.",
+      "phone": "+966535047340",
+      "websites": [
+        "https://www.instagram.com/sls.academy.2"
+      ],
+      "programs": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "url": "https://habhab.net/activities/sls-kids-kickboxing-khobar",
+          "name": "كيك بوكسينغ للأطفال – أكاديمية SLS بالخبر"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "url": "https://habhab.net/activities/sls-kids-gymnastics-khobar",
+          "name": "جمباز للأطفال – أكاديمية SLS بالخبر"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "url": "https://habhab.net/activities/sls-kids-karate-khobar",
+          "name": "كاراتيه للأطفال – أكاديمية SLS بالخبر"
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "url": "https://habhab.net/activities/sls-kids-swimming-khobar",
+          "name": "تعليم السباحة للأطفال – أكاديمية SLS بالخبر"
+        }
+      ],
+      "photos": [
+        {
+          "url": "https://habhab.net/uploads/provider-cover/f76e0792-76eb-4603-a035-9988d3855047.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من أكاديمية SLS الرياضية (SLS Sports Academy) – قرطبة، الخبر - مقدّم نشاط في الخبر",
+          "source": "https://habhab.net/places/sls-sports-academy-qurtubah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/75e21d30-69f1-4dc6-8e87-5c02b2f7d624.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "كيك بوكسينغ للأطفال – أكاديمية SLS بالخبر",
+          "source": "https://habhab.net/places/sls-sports-academy-qurtubah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/8a7220a8-5023-4c4b-ac19-ef9f0cfc0c3a.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "جمباز للأطفال – أكاديمية SLS بالخبر",
+          "source": "https://habhab.net/places/sls-sports-academy-qurtubah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/bb34fbe5-315b-45bd-95d9-efc9cea13fce.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "كاراتيه للأطفال – أكاديمية SLS بالخبر",
+          "source": "https://habhab.net/places/sls-sports-academy-qurtubah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/17545bec-51a9-44b1-89d9-151cad99ac59.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "تعليم السباحة للأطفال – أكاديمية SLS بالخبر",
+          "source": "https://habhab.net/places/sls-sports-academy-qurtubah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/provider-cover/b7ee1307-3c41-46ca-96f6-753c25a313fd.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من أكاديمية SLS الرياضية (SLS Sports Academy) – قرطبة، الخبر",
+          "source": "https://habhab.net/places/sls-sports-academy-qurtubah-khobar"
+        }
+      ],
+      "point": null,
+      "road_km": null,
+      "driving_minutes": null,
+      "location_status": "unknown",
+      "checked_at": "2026-12-15T17:52:07.096355+00:00"
+    },
+    {
+      "id": "/places/talent-ville-khobar",
+      "name": "مدينة الموهبة (Talent Ville) – الخبر الشمالية، الخبر",
+      "source": "https://habhab.net/places/talent-ville-khobar",
+      "categories": [
+        "karate"
+      ],
+      "description": "مركز أطفال في الخبر الشمالية يقدم الجمباز والكاراتيه والكيك بوكسينغ والباليه والرسم والطبخ والأشغال اليدوية.",
+      "phone": "+966548850116",
+      "websites": [],
+      "programs": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "url": "https://habhab.net/activities/talent-ville-kids-handcrafts-khobar",
+          "name": "أشغال يدوية وتلوين – مدينة الموهبة بالخبر"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "url": "https://habhab.net/activities/talent-ville-kids-cooking-khobar",
+          "name": "طبخ للأطفال – مدينة الموهبة بالخبر"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "url": "https://habhab.net/activities/talent-ville-kids-drawing-khobar",
+          "name": "رسم للأطفال – مدينة الموهبة بالخبر"
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "url": "https://habhab.net/activities/talent-ville-girls-ballet-khobar",
+          "name": "باليه للبنات – مدينة الموهبة بالخبر"
+        },
+        {
+          "@type": "ListItem",
+          "position": 5,
+          "url": "https://habhab.net/activities/talent-ville-kids-kickboxing-khobar",
+          "name": "كيك بوكسينغ للأطفال – مدينة الموهبة بالخبر"
+        },
+        {
+          "@type": "ListItem",
+          "position": 6,
+          "url": "https://habhab.net/activities/talent-ville-kids-karate-khobar",
+          "name": "كاراتيه للأطفال – مدينة الموهبة بالخبر"
+        },
+        {
+          "@type": "ListItem",
+          "position": 7,
+          "url": "https://habhab.net/activities/talent-ville-kids-gymnastics-khobar",
+          "name": "جمباز للأطفال – مدينة الموهبة بالخبر"
+        }
+      ],
+      "photos": [
+        {
+          "url": "https://habhab.net/uploads/provider-cover/4bcea640-3f90-4683-8446-762cfad44b9e.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من مدينة الموهبة (Talent Ville) – الخبر الشمالية، الخبر - مقدّم نشاط في الخبر",
+          "source": "https://habhab.net/places/talent-ville-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/edb23d64-8978-4c92-8a46-451f54c0fdd6.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "أشغال يدوية وتلوين – مدينة الموهبة بالخبر",
+          "source": "https://habhab.net/places/talent-ville-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/afd73331-913d-42fc-9532-9d6f78b21492.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "طبخ للأطفال – مدينة الموهبة بالخبر",
+          "source": "https://habhab.net/places/talent-ville-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/998568ce-5193-41af-846e-5529f7ddfd83.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "رسم للأطفال – مدينة الموهبة بالخبر",
+          "source": "https://habhab.net/places/talent-ville-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/5c5c2cc5-be87-4dc4-b3a4-da506c38ca6f.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "باليه للبنات – مدينة الموهبة بالخبر",
+          "source": "https://habhab.net/places/talent-ville-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/6eb8c583-3526-478b-adf7-7be2766ef22c.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "كيك بوكسينغ للأطفال – مدينة الموهبة بالخبر",
+          "source": "https://habhab.net/places/talent-ville-khobar"
+        }
+      ],
+      "point": null,
+      "road_km": null,
+      "driving_minutes": null,
+      "location_status": "unknown",
+      "checked_at": "2026-12-15T17:52:07.311595+00:00"
+    },
+    {
+      "id": "/places/top-truth-team-martial-arts-rakah-khobar",
+      "name": "مركز قمة الحقيقة الرياضي (Top Truth Team) – الراكة الشمالية، الخبر",
+      "source": "https://habhab.net/places/top-truth-team-martial-arts-rakah-khobar",
+      "categories": [
+        "karate"
+      ],
+      "description": "مركز فنون قتالية متخصص في كاراتيه الكيوكوشن بحي الراكة الشمالية في الخبر، يدرب الأطفال والكبار.",
+      "phone": "+966535888165",
+      "websites": [],
+      "programs": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "url": "https://habhab.net/activities/top-truth-team-kids-kyokushin-karate-rakah-khobar",
+          "name": "كاراتيه كيوكوشن للأطفال – قمة الحقيقة"
+        }
+      ],
+      "photos": [
+        {
+          "url": "https://habhab.net/uploads/provider-cover/970ad1c9-fc0e-46bc-ab38-5192a851d575.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من مركز قمة الحقيقة الرياضي (Top Truth Team) – الراكة الشمالية، الخبر - مقدّم نشاط في الخبر",
+          "source": "https://habhab.net/places/top-truth-team-martial-arts-rakah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/activity-cover/34fb4261-4184-4d1a-9714-e398fc1a7c13.jpg",
+          "type": "jpeg",
+          "kind": "activity",
+          "caption": "كاراتيه كيوكوشن للأطفال – قمة الحقيقة",
+          "source": "https://habhab.net/places/top-truth-team-martial-arts-rakah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/provider-cover/33374aa2-9658-46e7-acda-fbdda7c227f0.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من مركز قمة الحقيقة الرياضي (Top Truth Team) – الراكة الشمالية، الخبر",
+          "source": "https://habhab.net/places/top-truth-team-martial-arts-rakah-khobar"
+        },
+        {
+          "url": "https://habhab.net/uploads/provider-cover/c57bcf5d-b705-4c33-852a-9f5321ea6816.jpg",
+          "type": "jpeg",
+          "kind": "branch",
+          "caption": "صورة من مركز قمة الحقيقة الرياضي (Top Truth Team) – الراكة الشمالية، الخبر",
+          "source": "https://habhab.net/places/top-truth-team-martial-arts-rakah-khobar"
+        }
+      ],
+      "point": null,
+      "road_km": null,
+      "driving_minutes": null,
+      "location_status": "unknown",
+      "checked_at": "2026-12-15T17:52:09.695893+00:00"
+    }
+  ]
+}
