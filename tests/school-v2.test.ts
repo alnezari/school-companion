@@ -35,12 +35,21 @@ test("use consistent day, lesson, and book tags, without repeated page fields",(
  assert.equal(val.title,"Subtract Using Partial Differences");
  assert.deepEqual(val.tags.map(x=>x.text),["Sun–Mon","Lesson 6-3","p. 245–248"]);
  const english=itemPresentation(item("english",{title:"Reading comprehension",meta:"Mon · Student book: p.184-200 · Workbook: p.148",pages:"Student book: p.184-200\\nWorkbook: p.148"}));
- assert.deepEqual(english.tags.map(x=>x.text),["Mon","Student book p. 184–200","Workbook p. 148"]);
+ assert.deepEqual(english.tags.map(x=>x.text),["Mon","Textbook p. 184–200","Workbook p. 148"]);
  assert.deepEqual(itemPresentation(item("Arabic",{meta:"Sun, Wed · الصفحة: 142",pages:"الصفحة: 142"})).tags.map(x=>x.text),["Sun, Wed","p. 142"]);
 });
 test("external platform links and paper tags differ",()=>{
  const tags=itemPresentation(item("ixl",{kind:"homework",platform:"IXL",due_date:"2026-12-14"})).tags;
  assert.ok(tags.some(t=>t.kind==="platform"&&t.href==="https://www.ixl.com/signin"));
  assert.ok(itemPresentation(item("booklet",{kind:"homework",title:"Homework booklet"})).tags.some(t=>t.kind==="paper"&&t.text==="Booklet"));
- assert.equal(weekLabel(week,16),"W16 · 13–17 Dec");
+ assert.equal(weekLabel(week,16),"Week 16 · 13–17 Dec");
+});
+
+test("homework platforms are never leaked into lesson or assessment tags from teacher notes",()=>{
+ for(const kind of ["lesson","assessment"]){const data=itemPresentation(item("foreign",{kind,title:"Lesson",meta:"Tue · IXL · Classera · أقرأ بالعربية · Workbook p. 147",pages:"Workbook p.147",platform:"IXL",notes:"Independent Practice: IXL homework; اقرأ بالعربية; Classera"}));assert.equal(data.tags.some(x=>x.kind==="platform"||x.href),false);assert.equal(data.tags.filter(x=>x.text==="Workbook p. 147").length,1);}
+ const task=itemPresentation(item("hw",{kind:"homework",title:"IXL homework",meta:"Tue",notes:"IXL homework",platform:"IXL"}));assert.equal(task.tags.filter(t=>t.kind==="platform").length,1);
+});
+test("canonical textbook and workbook labels deduplicate equivalent fields",()=>{
+ const data=itemPresentation(item("vocab",{title:"Vocabulary",meta:"Tue · Student book: p.181 and p.202 · Workbook: 147",pages:"Textbook pages 181, 202\\nWorkbook p.147"}));
+ assert.deepEqual(data.tags.map(t=>t.text),["Tue","Textbook p. 181, 202","Workbook p. 147"]);
 });
