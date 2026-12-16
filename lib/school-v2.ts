@@ -14,7 +14,7 @@ const shortDate=(iso:string)=>new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",da
 export function weekLabel(start:string, number?:number) {
  const end=addDays(start,4);
  const range=start.slice(0,7)===end.slice(0,7)?Number(start.slice(8))+"–"+shortDate(end):shortDate(start)+"–"+shortDate(end);
- return (number==null?"":`W${number} · `)+range;
+ return (number==null?"":`Week ${number} · `)+range;
 }
 export function schoolWeekNumber(start:string,plans:SchoolPlan[]) {
  // Prefer the official number; never invent one when the plan is missing.
@@ -78,9 +78,11 @@ const PLATFORMS=[{match:/\bIXL\b/i,label:"IXL",href:"https://www.ixl.com/signin"
 const PAGE_PREFIX=/(?:\b(?:pages?|p\s*\.?\s*g\.?|pp?\.?)(?=\s*[:.]?\s*\d)|(?:ال)?صفح(?:ة|ات))\s*[:.]?\s*/gi;
 const normalizePage=(s:string)=>s.replace(PAGE_PREFIX,"").replace(/\s*[-–—]\s*/g,"–").replace(/\s*(?:,|\band\b)\s*/gi,", ").trim().replace(/^[:.\s]+|[:.\s]+$/g,"");
 function paperTag(part:string):string|null {
- const match=part.match(/^(?:(Textbook|Student book|Workbook|Booklet|Book)\s*:?\s*)?((?:pages?|p\s*\.?\s*g\.?|pp?\.?|(?:ال)?صفح(?:ة|ات))\s*[:.]?\s*\d.*)$/i);
- if(!match)return null;
- return (match[1]?match[1]+" ":"")+"p. "+normalizePage(match[2]);
+ const book=part.match(/^(Textbook|Student book|Workbook|Booklet|Book)\s*:?\s*(.*)$/i);
+ const value=book?book[2]:part;
+ if(!/^(?:(?:pages?|p\s*\.?\s*g\.?|pp?\.?|(?:ال)?صفح(?:ة|ات))\s*[:.]?\s*)?\d/i.test(value)||(!book&&/^\d/.test(value)))return null;
+ const name=book?({textbook:"Textbook","student book":"Textbook",workbook:"Workbook",booklet:"Booklet",book:"Book"}[book[1].toLowerCase()]??book[1]):"";
+ return (name?name+" ":"")+"p. "+normalizePage(value);
 }
 export function itemPresentation(item:SchoolItem):{title:string;tags:DetailTag[]} {
  let title=item.title.replace(/\\n/g," · ").trim().replace(/[:：]\s*$/,"");
@@ -121,13 +123,17 @@ export function itemPresentation(item:SchoolItem):{title:string;tags:DetailTag[]
   if(!item.due_date&&!days.length&&!item.assigned_date)add("No due date","other");
  }
  if(item.kind==="assessment"&&item.assessment_date)add(shortDate(item.assessment_date),"date");
- const platformText=[item.platform,item.title,item.notes,item.meta].filter(Boolean).join(" ");
- for(const p of PLATFORMS)if(p.match.test(platformText))add(p.label,"platform",p.href);
- if(item.platform&&!PLATFORMS.some(p=>p.match.test(item.platform!)))add(item.platform,"other");
+ // Platform links belong to homework only. Never infer a lesson platform
+ // from teacher notes (which can contain adjacent independent practice).
  if(item.kind==="homework"){
+  const platformText=[item.platform,item.title,item.meta].filter(Boolean).join(" ");
+  for(const p of PLATFORMS)if(p.match.test(platformText))add(p.label,"platform",p.href);
+  if(item.platform&&!PLATFORMS.some(p=>p.match.test(item.platform!)))add(item.platform,"other");
   if(/\bbooklet\b/i.test(title))add("Booklet","paper");
   else if(/\bpaper\b/i.test(title))add("Paper","paper");
   else if(/\bworksheet\b/i.test(title))add("Worksheet","paper");
+  else if(/\bworkbook\b/i.test(title))add("Workbook","paper");
+  else if(/\b(?:textbook|student book)\b/i.test(title))add("Textbook","paper");
  }
  return {title:title||item.title,tags};
 }
