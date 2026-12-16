@@ -19,11 +19,12 @@ function read(): Verifier | null {
 export function clearFamilyLock() {
   cacheRevision++;
   try { localStorage.removeItem(STORAGE_KEY); } catch {}
+  try { sessionStorage.removeItem("taym.school-v2.parent"); } catch {}
 }
 export function syncFamilyLockUser(userId: string | null) {
   activeUserId = userId;
   const saved = read();
-  if (saved && saved.userId !== userId) clearFamilyLock();
+  if (saved && userId && saved.userId !== userId) clearFamilyLock();
 }
 const hex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
 async function derive(password: string, saltHex: string) {
@@ -38,8 +39,15 @@ async function remember(password: string, userId: string, revision: number) {
     if (activeUserId === userId && revision === cacheRevision) localStorage.setItem(STORAGE_KEY, JSON.stringify({userId,salt,hash}));
   } catch { /* Private browsing/unsupported storage: online verification still works. */ }
 }
+// Seed the device at successful email/password sign-in so the first parent
+// unlock need not contact the server. PIN sign-in cannot know this password.
+export async function enrollFamilyLock(password:string,userId:string) {
+  syncFamilyLockUser(userId);
+  await remember(password,userId,cacheRevision);
+}
+export const familyLockUser=()=>activeUserId;
 export async function verifyFamilyLockOnline(password: string) {
-  const response = await fetch("/api/school-v2/parent", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
+  const response = await fetch("/api/school-v2/parent", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password}),signal:AbortSignal.timeout(10000)});
   const result = await response.json();
   if (!response.ok || !result.ok || typeof result.userId !== "string") throw Error(result.error || "Unable to unlock.");
   return result.userId as string;
@@ -48,11 +56,16 @@ export async function verifyFamilyLock(password: string, online: OnlineVerifier 
   if (!password || password.length > 1024) throw Error("Enter the family account password.");
   const saved = read();
   const revision = cacheRevision, startingUser = activeUserId;
-  if (!forceOnline && activeUserId && saved?.userId === activeUserId) {
+  if (!forceOnline && saved && (!activeUserId || saved.userId === activeUserId)) {
     try {
       const hash = await derive(password, saved.salt);
-      if (hash === saved.hash && activeUserId === saved.userId && cacheRevision === revision) return "local";
-    } catch { /* Fall back to the authenticated server if local crypto is unavailable. */ }
+      if (hash === saved.hash && (!activeUserId || activeUserId === saved.userId) && cacheRevision === revision) { activeUserId=saved.userId;return "local"; }
+      // An enrolled device always checks locally, including wrong entries.
+      throw Error("Incorrect password. If you changed your account password, sign in again.");
+    } catch(e) {
+      if(e instanceof Error && e.message.startsWith("Incorrect password")) throw e;
+      throw Error("Local lock verification unavailable. Sign in again to set up this device.");
+    }
   }
   if (navigator.onLine === false) throw Error(saved && activeUserId === saved.userId && !forceOnline
     ? "Incorrect password."
@@ -64,3 +77,4 @@ export async function verifyFamilyLock(password: string, online: OnlineVerifier 
   if (activeUserId !== userId || cacheRevision !== revision) throw Error("The family account has changed. Sign in again.");
   return "online";
 }
+

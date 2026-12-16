@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { useLang } from "@/lib/lang";
 import { t } from "@/lib/i18n";
+import {enrollFamilyLock} from "@/lib/family-lock";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -20,7 +21,7 @@ export default function LoginPage() {
   useEffect(() => { fetch("/api/pin-login").then((r) => r.json()).then((j) => setPinEnabled(!!j.enabled)).catch(() => setPinEnabled(false)); }, []);
   useEffect(() => { if (pinEnabled && usePin) pinRef.current?.focus(); }, [pinEnabled, usePin]);
 
-  function done() { router.replace(new URLSearchParams(window.location.search).get("next") === "/school-v2" ? "/school-v2" : "/"); router.refresh(); }
+  function done() { const next=new URLSearchParams(window.location.search).get("next");router.replace(next&&(next==="/school-v2"||next.startsWith("/school-v2?"))?next:"/"); router.refresh(); }
   async function submitPin(value: string) {
     setBusy(true); setError(null);
     const res = await fetch("/api/pin-login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: value }) });
@@ -33,10 +34,10 @@ export default function LoginPage() {
   async function submitPassword(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setError(null);
-    const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
-    setBusy(false);
-    if (error) { setError(error.message); return; }
-    done();
+    const { data, error } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
+    if (error) { setBusy(false);setError(error.message); return; }
+    if(data.user) await enrollFamilyLock(password,data.user.id);
+    setBusy(false);done();
   }
   const showPin = pinEnabled && usePin;
 
@@ -71,3 +72,4 @@ export default function LoginPage() {
     </main>
   );
 }
+

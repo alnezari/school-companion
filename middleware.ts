@@ -19,13 +19,13 @@ export async function middleware(req: NextRequest) {
   if (!data.user && !isLogin) {
     const url = req.nextUrl.clone();
     url.pathname = "/login";
-    if (req.nextUrl.pathname === "/school-v2") url.searchParams.set("next", "/school-v2");
+    if (req.nextUrl.pathname === "/school-v2") url.searchParams.set("next", req.nextUrl.pathname + req.nextUrl.search);
     return NextResponse.redirect(url);
   }
   if (data.user && isLogin) {
     const url = req.nextUrl.clone();
-    url.pathname = req.nextUrl.searchParams.get("next") === "/school-v2" ? "/school-v2" : "/";
-    url.searchParams.delete("next");
+    const next=req.nextUrl.searchParams.get("next");
+    if(next && (next==="/school-v2" || next.startsWith("/school-v2?"))) { const target=new URL(next,req.url);url.pathname=target.pathname;url.search=target.search; } else { url.pathname="/";url.search=""; }
     return NextResponse.redirect(url);
   }
   return res;
@@ -34,3 +34,4 @@ export async function middleware(req: NextRequest) {
 export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.json|sw.js|api/cron|api/notify/cron|api/pin-login).*)"],
 };
+
