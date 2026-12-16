@@ -26,7 +26,7 @@ export async function POST(req:NextRequest){try{
   const result=await verifier.auth.signInWithPassword({email:user.email,password:body.password});
   if(result.error||result.data.user?.id!==user.id)return reply({error:"Unable to unlock."},result.error?.status===429?429:403);
   await verifier.auth.signOut({scope:"local"});
-  const value=user.id+"."+(Date.now()+3600000);const res=reply({ok:true});res.cookies.set(cookie,value+"."+sign(value),{path:"/api/quest",httpOnly:true,sameSite:"strict",secure:process.env.NODE_ENV==="production",maxAge:3600});return res;
+  const value=user.id+"."+(Date.now()+3600000);const res=reply({ok:true,userId:user.id});res.cookies.set(cookie,value+"."+sign(value),{path:"/api/quest",httpOnly:true,sameSite:"strict",secure:process.env.NODE_ENV==="production",maxAge:3600});return res;
  }
  const badge=badges.find(b=>b.id===body?.badgeId);if(!badge)return reply({error:"Badge not found."},404);
  const table=supabaseAdmin().from("quest_progress");const {data:old,error}=await table.select("*").eq("badge_id",badge.id).maybeSingle();if(error)return reply({error:"Progress storage unavailable."},503);

@@ -7,6 +7,7 @@ import {enter,TAP} from "@/lib/motion";
 import {scanPhoto, validISBN, lookupBook, coverUrls, categoryFor, type Match} from "@/lib/book-recognition";
 import {BusyOverlay} from "@/components/BusyOverlay";
 import {supabase} from "@/lib/supabase/client";
+import {verifyFamilyLock} from "@/lib/family-lock";
 type Book={id:string;title:string;cover_path:string;total_pages:number;current_page:number;completed_at:string|null;started_at:string;cover?:string; lookup_status?:string; metadata?:Match|null; isbn?:string|null};
 const parentAction="min-h-10 rounded-xl bg-paper px-3 py-2 text-sm font-semibold text-ink-2 disabled:opacity-50";
 const primary="min-h-14 rounded-2xl bg-green px-5 py-3 font-display text-xl font-extrabold text-white shadow-sm disabled:opacity-50";
@@ -28,7 +29,7 @@ export default function Books(){
  const [lang]=useLang("kid");const tr=(en:string,ar:string)=>lang==="ar"?ar:en;
  const [parent,setParent]=useState(false),[unlock,setUnlock]=useState(false),[password,setPassword]=useState(""),[unlockError,setUnlockError]=useState(""),[unlockBusy,setUnlockBusy]=useState(false);
  const [editBook,setEditBook]=useState<Book|null>(null),[editRating,setEditRating]=useState(false),[reopen,setReopen]=useState(false),[spark,setSpark]=useState<string|null>(null);
- async function unlockParent(){setUnlockBusy(true);setUnlockError("");try{const response=await fetch("/api/school-v2/parent",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});const result=await response.json();if(!response.ok||!result.ok)throw Error(result.error||"Unable to unlock.");setParent(true);setUnlock(false);}catch(e){setUnlockError(e instanceof Error?e.message:"Unable to unlock.");}finally{setPassword("");setUnlockBusy(false);}}
+ async function unlockParent(){setUnlockBusy(true);setUnlockError("");try{await verifyFamilyLock(password);setParent(true);setUnlock(false);}catch(e){setUnlockError(e instanceof Error?e.message:"Unable to unlock.");}finally{setPassword("");setUnlockBusy(false);}}
  useEffect(()=>{if(!spark)return;const t=setTimeout(()=>setSpark(null),1800);return()=>clearTimeout(t);},[spark]);
  const [books,setBooks]=useState<Book[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const [mode,setMode]=useState<"home"|"new"|"read">("home"),[selected,setSelected]=useState<Book|null>(null),[page,setPage]=useState(""),[title,setTitle]=useState(""),[total,setTotal]=useState(""),[photo,setPhoto]=useState<Blob|null>(null),[preview,setPreview]=useState(""),[celebrate,setCelebrate]=useState(false),[scanning,setScanning]=useState(false);

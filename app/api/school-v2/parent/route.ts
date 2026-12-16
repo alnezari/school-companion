@@ -17,5 +17,5 @@ export async function POST(req:Request){
  const result=await verifier.auth.signInWithPassword({email:user.email,password:body.password});
  if(result.error||result.data.user?.id!==user.id)return NextResponse.json({error:result.error?.status===429?"Too many attempts. Try again later.":"Incorrect password."},{status:result.error?.status===429?429:403});
  await verifier.auth.signOut({scope:"local"});
- return NextResponse.json({ok:true},{headers:{"Cache-Control":"no-store"}});
+ return NextResponse.json({ok:true,userId:user.id},{headers:{"Cache-Control":"no-store"}});
 }

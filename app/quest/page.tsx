@@ -1,6 +1,8 @@
 "use client";
 import {useEffect,useState,useRef} from "react";
 import {KidTop,kidBtn} from "@/components/KidTop";
+import {supabase} from "@/lib/supabase/client";
+import {verifyFamilyLock} from "@/lib/family-lock";
 import catalog from "@/lib/quest/catalog.json";
 import {badgeEmoji,fluentArt} from "@/lib/quest/artwork";
 
@@ -26,8 +28,8 @@ export default function Quest(){
  const [loading,setLoading]=useState(true),[saveError,setSaveError]=useState(""),[saving,setSaving]=useState(false);const pending=useRef(false);const [requesting,setRequesting]=useState<string|null>(null);
  const [optimistic,setOptimistic]=useState<Record<string,{checked:boolean;seq:number}>>({}); const edits=useRef<Record<string,{checked:boolean;seq:number}>>({}),sequence=useRef(0),queue=useRef<Promise<void>>(Promise.resolve()),queued=useRef(0),timer=useRef<ReturnType<typeof setTimeout>|null>(null),buffer=useRef<Record<string,Record<string,{checked:boolean;seq:number}>>>({});
  function isChecked(id:string){return optimistic[`${selected?.id}:${id}`]?.checked??p?.checked.includes(id)??false;}
- async function load(){setLoading(true);setSaveError("");try{const response=await fetch("/api/quest",{cache:"no-store"});const data=await response.json();if(!response.ok)throw Error(data.error||"Could not load progress.");setProgress(data.progress);setParent(data.parent===true);}catch(e){setSaveError(e instanceof Error?e.message:"Could not load progress.");}finally{setLoading(false);}}
- useEffect(()=>{const params=new URLSearchParams(location.search);const cat=params.get("category");if(cat&&catalog.some(c=>c.category===cat))setCategory(cat);setCollection(params.get("collection")==="1");restorePage.current=Math.max(0,Math.floor(Number(params.get("page"))||0));setPage(restorePage.current);const badge=catalog.flatMap(c=>c.badges).find(b=>b.id===params.get("badge"));if(badge)setSelected(badge);try{setColors(JSON.parse(localStorage.getItem("quest-medal-colors")||"{}"));}catch{}void load();},[]);
+ async function load(){setLoading(true);setSaveError("");try{const response=await fetch("/api/quest",{cache:"no-store"});const data=await response.json();if(!response.ok)throw Error(data.error||"Could not load progress.");setProgress(data.progress);}catch(e){setSaveError(e instanceof Error?e.message:"Could not load progress.");}finally{setLoading(false);}}
+ useEffect(()=>{supabase();const params=new URLSearchParams(location.search);const cat=params.get("category");if(cat&&catalog.some(c=>c.category===cat))setCategory(cat);setCollection(params.get("collection")==="1");restorePage.current=Math.max(0,Math.floor(Number(params.get("page"))||0));setPage(restorePage.current);const badge=catalog.flatMap(c=>c.badges).find(b=>b.id===params.get("badge"));if(badge)setSelected(badge);try{setColors(JSON.parse(localStorage.getItem("quest-medal-colors")||"{}"));}catch{}void load();},[]);
  const [navReady,setNavReady]=useState(false);useEffect(()=>{setNavReady(true);},[]);useEffect(()=>{if(loading||(suggestion&&!progress[suggestion.id]))return;const options=catalog.flatMap(c=>c.badges).filter(b=>!progress[b.id]);if(options.length)setSuggestion(options[Math.floor(Math.random()*options.length)]);},[loading,progress,suggestion]);
  useEffect(()=>{if(!navReady)return;const q=new URLSearchParams();if(category)q.set("category",category);if(currentPage)q.set("page",String(currentPage));if(collection)q.set("collection","1");if(selected)q.set("badge",selected.id);history.replaceState(history.state,"",location.pathname+(q.size?"?"+q.toString():""));},[category,collection,selected,navReady,currentPage]);
  useEffect(()=>{if(!navReady||collection)return;const el=sliderRef.current;if(el)el.scrollLeft=Math.min(restorePage.current,pages-1)*el.clientWidth;},[category,collection,navReady,pages]);
@@ -60,12 +62,39 @@ export default function Quest(){
  finally{const next={...edits.current};for(const id of checked)delete next[badgeId+":"+id];edits.current=next;setOptimistic(next);pending.current=false;setRequesting(null);setSaving(false);}
  }
  async function cancelAdventure(){if(!selected||pending.current||saving)return;const badgeId=selected.id;pending.current=true;setSaving(true);setSaveError("");try{await action({action:"cancel",badgeId});setProgress(v=>{const next={...v};delete next[badgeId];return next;});setCancelConfirm(false);setSelected(null);}catch(e){setSaveError(e instanceof Error?e.message:"Unable to cancel.");}finally{pending.current=false;setSaving(false);}}
- async function unlockParent(){setBusy(true);setError("");try{await action({action:"unlock",password});setParent(true);setUnlock(false);}catch(e){setError(e instanceof Error?e.message:"Unable to unlock.");}finally{setPassword("");setBusy(false);}}
- async function lockParent(){setParent(false);try{await action({action:"lock"});}catch{setSaveError("Unable to close parent access. Retry before leaving the device.");}}
- function review(approve:boolean){if(!parent||p?.status!=="awaiting_review")return;void save({action:approve?"approve":"return"},approve);}
+ const [reauth,setReauth]=useState(false);
+ const authQueue=useRef<Promise<void>>(Promise.resolve()),authUntil=useRef(0),authGeneration=useRef(0);
+ function authorize(pwd:string,generation:number){
+  const task=authQueue.current.then(async()=>{const data=await action({action:"unlock",password:pwd});if(typeof data.userId!=="string")throw Error("Unable to authorize badge approvals.");if(authGeneration.current===generation)authUntil.current=Date.now()+55*60*1000;return data.userId as string;});
+  authQueue.current=task.then(()=>{},()=>{});
+  return task;
+ }
+ async function unlockParent(){
+  setBusy(true);setError("");const generation=++authGeneration.current;authUntil.current=0;
+  try{
+   const result=await verifyFamilyLock(password,pwd=>authorize(pwd,generation),reauth);
+   if(authGeneration.current!==generation)return;
+   setParent(true);setUnlock(false);setReauth(false);
+   // The device gate is already open. Server approval authorization can happen
+   // independently without delaying the lock, and is still required for writes.
+   if(result==="local"&&navigator.onLine!==false)void authorize(password,generation).catch(()=>{});
+  }catch(e){setError(e instanceof Error?e.message:"Unable to unlock.");}
+  finally{setPassword("");setBusy(false);}
+ }
+ function lockParent(){
+  setParent(false);setReauth(false);setError("");++authGeneration.current;authUntil.current=0;
+  authQueue.current=authQueue.current.then(async()=>{try{await action({action:"lock"});}catch{/* UI remains locked; server-side token expires independently. */}});
+ }
+ async function review(approve:boolean){
+  if(!parent||p?.status!=="awaiting_review")return;
+  if(navigator.onLine===false){setSaveError("Connect to the internet to submit a badge review.");return;}
+  const generation=authGeneration.current;await authQueue.current;if(generation!==authGeneration.current)return;
+  if(authUntil.current<=Date.now()){setError("");setReauth(true);setUnlock(true);return;}
+  void save({action:approve?"approve":"return"},approve);
+ }
  function tile(b:Badge){const state=progress[b.id],percent=100*b.requirements.filter(r=>optimistic[b.id+":"+r.id]?.checked??state?.checked.includes(r.id)??false).length/Math.max(1,b.requirements.length);return <button key={b.id} aria-label={b.title+(state?.status==="earned"?", earned":", "+Math.round(percent)+" percent complete")} onClick={()=>{setFlipped(false);setSelected(b);}} className={`relative flex h-32 sm:h-36 flex-col items-center justify-center gap-1 rounded-2xl border p-2 text-center shadow-sm active:scale-95 ${state?.status==="in_progress"||state?.status==="awaiting_review"?"border-violet-400 bg-violet-50 ring-1 ring-violet-300":state?.status==="earned"?"border-amber-300 bg-amber-50":"border-line bg-white"}`}><BadgeArt id={b.id} compact earned={state?.status==="earned"} percent={percent} color={colors[b.id]}/><span className="flex h-9 w-full items-center justify-center font-display text-sm font-bold leading-tight"><span className="line-clamp-2">{b.title}</span></span>{(state?.status==="in_progress"||state?.status==="awaiting_review")&&<span aria-label="Current adventure" className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-violet-600"/>}</button>}
  return <main className="min-h-dvh bg-kid px-4 py-5 sm:px-6"><div className="mx-auto max-w-5xl">
- <KidTop title="🧭 My Quest" actions={<button className={kidBtn+" !px-3 !text-base"} aria-label={parent?"Lock parent access":"Unlock parent access"} onClick={()=>parent?void lockParent():setUnlock(true)}>{parent?"🔓":"🔒"}</button>}/>
+ <KidTop title="🧭 My Quest" actions={<button className={kidBtn+" !px-3 !text-base"} aria-label={parent?"Lock parent access":"Unlock parent access"} onClick={()=>{if(parent)lockParent();else{setError("");setReauth(false);setUnlock(true);}}}>{parent?"🔓":"🔒"}</button>}/>
 
  {loading&&<p role="status" className="mt-3">Loading adventures…</p>}{saveError&&<div role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-red-800">{saveError} <button disabled={saving} onClick={()=>void load()} className="underline">Reload</button></div>}{collection&&<button onClick={back} className={kidBtn+" mt-4"}>← Back</button>}
  {selected&&<div className="fixed inset-0 z-40 flex items-center justify-center bg-black/45 p-4" onClick={back}><section role="dialog" aria-modal="true" aria-label={selected.title} onClick={e=>e.stopPropagation()} className={`relative max-h-[94dvh] w-full overflow-y-auto rounded-3xl bg-white p-4 shadow-xl ${p?.status==="earned"?"max-w-sm":"max-w-2xl sm:p-6"}`}>{!celebrate&&<button aria-label="Close badge" onClick={back} className="absolute right-3 top-3 z-10 grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-xl">×</button>}{saveError&&<p role="alert" className="mb-2 rounded-xl bg-red-50 p-2 text-red-800">{saveError}</p>}
@@ -83,6 +112,6 @@ export default function Quest(){
  <div ref={sliderRef} onScroll={e=>{const el=e.currentTarget;if(el.clientWidth){const next=Math.min(pages-1,Math.round(Math.abs(el.scrollLeft)/el.clientWidth));restorePage.current=next;setPage(next);}}} className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [-webkit-overflow-scrolling:touch]">{Array.from({length:pages},(_,i)=><div key={(category??"all")+i} className="grid w-full shrink-0 snap-start grid-cols-2 content-start gap-2 p-1 sm:grid-cols-4">{Math.abs(i-currentPage)<=1?visible.slice(i*PAGE_SIZE,(i+1)*PAGE_SIZE).map(tile):<div aria-hidden className="col-span-full h-[25rem] sm:h-[28rem]"/>}</div>)}</div>
  {pages>1&&<div className="mt-1 flex justify-center gap-1 overflow-x-auto py-1 [scrollbar-width:none]">{Array.from({length:pages},(_,i)=><button key={i} type="button" aria-label={"Page "+(i+1)} aria-current={i===currentPage?"page":undefined} onClick={()=>sliderRef.current?.children[i]?.scrollIntoView({block:"nearest",inline:"start",behavior:"smooth"})} className="grid h-6 min-w-3 shrink-0 place-items-center"><span className={"h-2 rounded-full "+(i===currentPage?"w-6 bg-violet-600":"w-2 bg-violet-300")}/></button>)}</div>}</section>
  </>}
- {unlock&&<div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"><form onSubmit={e=>{e.preventDefault();void unlockParent();}} className="w-full max-w-sm rounded-3xl bg-white p-6"><h2 className="text-xl font-bold">Parent access</h2><input autoFocus type="password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-4 w-full rounded-xl border border-line p-3" aria-label="Parent password"/>{error&&<p role="alert" className="mt-2 text-red-700">{error}</p>}<div className="mt-4 flex gap-2"><button type="button" onClick={()=>{setUnlock(false);setPassword("");}} className={kidBtn}>Cancel</button><button disabled={busy} className="rounded-xl bg-indigo-600 px-4 text-white">{busy?"Checking…":"Unlock"}</button></div></form></div>}
+ {unlock&&<div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"><form onSubmit={e=>{e.preventDefault();void unlockParent();}} className="w-full max-w-sm rounded-3xl bg-white p-6"><h2 className="text-xl font-bold">Parent access</h2>{reauth&&<p className="mt-2 text-sm text-ink-2">Confirm the family password online to authorize badge approvals.</p>}<input autoFocus type="password" disabled={busy} value={password} onChange={e=>setPassword(e.target.value)} className="mt-4 w-full rounded-xl border border-line p-3" aria-label="Parent password"/>{error&&<p role="alert" className="mt-2 text-red-700">{error}</p>}<div className="mt-4 flex gap-2"><button type="button" disabled={busy} onClick={()=>{setUnlock(false);setPassword("");setReauth(false);}} className={kidBtn}>Cancel</button><button disabled={busy} className="rounded-xl bg-indigo-600 px-4 text-white">{busy?"Checking…":"Unlock"}</button></div></form></div>}
  </div></main>
 }
