@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { motion, animate, useMotionValue, AnimatePresence, type PanInfo } from "motion/react";
-import { SPRING, enter } from "@/lib/motion";
+import { motion, animate, useMotionValue, AnimatePresence, useReducedMotion, type PanInfo } from "motion/react";
+import { SPRING, enter, SMOOTH } from "@/lib/motion";
 import { useLang } from "@/lib/lang";
 import { t, DAY_NAMES7 } from "@/lib/i18n";
 import { todayISO, formatDate, fmt12, TZ } from "@/lib/schedule";
@@ -37,13 +37,14 @@ function Block({ card: c, top, previewTop, settle, movable, bad, clash, status, 
   lang: "en" | "ar"; d: ReturnType<typeof t>; onDrag: (info: PanInfo) => void; onDragEnd: () => void; onJudge: (s: DayStatus) => void; onRemove: () => void;
 }) {
   const yv = useMotionValue(top);
+  const reduced = useReducedMotion();
   const [dragging, setDragging] = useState(false);
-  useEffect(() => { if (!dragging) animate(yv, previewTop ?? top, previewTop != null ? SPRING.gentle : SPRING.spatial); }, [top, previewTop, settle, dragging, yv]);
+  useEffect(() => { if (dragging) return; const target = previewTop ?? top; if (reduced) { yv.set(target); return; } const control = animate(yv, target, previewTop != null ? SPRING.gentle : SPRING.spatial); return () => control.stop(); }, [top, previewTop, settle, dragging, yv, reduced]);
   const stop = (e: React.PointerEvent) => e.stopPropagation();
   return (
     <motion.div style={{ y: yv, top: 0, height: c.minutes * PX - 4, background: status ? `${c.color}80` : c.color, borderColor: bad || clash ? "#C8321E" : status ? "transparent" : "rgba(255,255,255,.5)", zIndex: dragging ? 30 : clash ? 10 : undefined }}
       drag={movable ? "y" : false} dragMomentum={false} dragElastic={0.05} onDragStart={() => setDragging(true)} onDrag={(_e, info) => onDrag(info)} onDragEnd={() => { setDragging(false); onDragEnd(); }}
-      whileDrag={{ scale: 1.03, boxShadow: "0 18px 30px -14px rgba(0,0,0,.55)" }} whileTap={movable ? { scale: 1.01 } : undefined}
+      whileDrag={reduced?undefined:{ scale: 1.015 }} whileTap={movable ? { scale: 1.01 } : undefined}
       className={`absolute inset-x-0 flex select-none items-center gap-2 overflow-hidden rounded-xl border-2 px-2.5 text-white shadow-sm ${movable ? "touch-none cursor-grab" : ""}`}>
       <div className={`flex min-w-0 flex-1 items-center gap-2 ${status ? "opacity-70" : ""}`}>
         <span className="text-xl">{c.activity.icon}</span>
@@ -54,20 +55,20 @@ function Block({ card: c, top, previewTop, settle, movable, bad, clash, status, 
       </div>
       <AnimatePresence mode="popLayout" initial={false}>
         {status === "done" ? (
-          <motion.button key="done" initial={{ scale: 0.5 }} animate={{ scale: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={SPRING.bouncy} onPointerDown={stop} onClick={() => onJudge(null)} aria-label={d.doneStar}
+          <motion.button data-motion-press whileTap={{scale:.98}} key="done" initial={{ scale: 0.92 }} animate={{ scale: 1 }} exit={{ scale: 0.96, opacity: 0 }} transition={SPRING.bouncy} onPointerDown={stop} onClick={() => onJudge(null)} aria-label={d.doneStar}
             className="relative grid h-7 w-7 shrink-0 place-items-center rounded-full bg-green text-base font-extrabold text-white">✓
             {burst && <motion.span initial={{ scale: 0.8, opacity: 0.9 }} animate={{ scale: 2, opacity: 0 }} transition={{ duration: 0.5, ease: "easeOut" }} className="absolute inset-0 rounded-full border-2 border-green" />}
           </motion.button>
         ) : status === "not_done" ? (
-          <motion.button key="no" initial={{ x: -6 }} animate={{ x: [0, -5, 5, -3, 0] }} transition={{ duration: 0.35 }} onPointerDown={stop} onClick={() => onJudge(null)} aria-label={d.notDone}
+          <motion.button data-motion-press whileTap={{scale:.98}} key="no" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={SMOOTH} onPointerDown={stop} onClick={() => onJudge(null)} aria-label={d.notDone}
             className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-red text-base font-extrabold text-white">✕</motion.button>
         ) : arrived ? (
-          <motion.span key="judge" initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={SPRING.gentle} className="flex shrink-0 gap-1">
-            <motion.button whileTap={{ scale: 0.9 }} onPointerDown={stop} onClick={() => onJudge("done")} aria-label={d.doneStar} className="grid h-7 w-7 place-items-center rounded-full bg-white text-base font-extrabold text-green">✓</motion.button>
-            <motion.button whileTap={{ scale: 0.9 }} onPointerDown={stop} onClick={() => onJudge("not_done")} aria-label={d.notDone} className="grid h-7 w-7 place-items-center rounded-full bg-white/30 text-base font-extrabold text-white">✕</motion.button>
+          <motion.span key="judge" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={SPRING.gentle} className="flex shrink-0 gap-1">
+            <motion.button data-motion-press whileTap={{ scale: 0.98 }} onPointerDown={stop} onClick={() => onJudge("done")} aria-label={d.doneStar} className="grid h-7 w-7 place-items-center rounded-full bg-white text-base font-extrabold text-green">✓</motion.button>
+            <motion.button data-motion-press whileTap={{ scale: 0.98 }} onPointerDown={stop} onClick={() => onJudge("not_done")} aria-label={d.notDone} className="grid h-7 w-7 place-items-center rounded-full bg-white/30 text-base font-extrabold text-white">✕</motion.button>
           </motion.span>
         ) : canRemove ? (
-          <motion.button key="rm" whileTap={{ scale: 0.9 }} onPointerDown={stop} onClick={onRemove} aria-label={d.remove} className="rounded-full bg-white/25 px-2 py-0.5 text-sm font-bold">✕</motion.button>
+          <motion.button data-motion-press key="rm" whileTap={{ scale: 0.98 }} onPointerDown={stop} onClick={onRemove} aria-label={d.remove} className="rounded-full bg-white/25 px-2 py-0.5 text-sm font-bold">✕</motion.button>
         ) : null}
       </AnimatePresence>
     </motion.div>
@@ -246,7 +247,7 @@ export default function DayPage() {
             ))}
             <div className="absolute inset-y-0 start-[4.5rem] end-2">
               {gaps.map((g) => (
-                <motion.button key={g.start} whileTap={{ scale: 0.98 }} onClick={() => setGap(g)} className="absolute inset-x-0 rounded-2xl border-2 border-dashed border-transparent text-sm font-bold text-accent/70 transition hover:border-accent/40"
+                <motion.button data-motion-press key={g.start} whileTap={{ scale: 0.98 }} onClick={() => setGap(g)} className="absolute inset-x-0 rounded-2xl border-2 border-dashed border-transparent text-sm font-bold text-accent/70 transition hover:border-accent/40"
                   style={{ top: y(g.start) + 2, height: (g.end - g.start) * PX - 4 }}>
                   {(g.end - g.start) >= 20 && basket.length > 0 && <>＋ {d.addHere}</>}
                 </motion.button>
@@ -265,7 +266,7 @@ export default function DayPage() {
               })}
               {now >= win.start && now <= win.end && (
                 <motion.div layout transition={SPRING.gentle} className="pointer-events-none absolute -inset-x-2 z-30 flex items-center" style={{ top: y(now) }}>
-                  <motion.span animate={{ scale: [1, 1.35, 1], opacity: [1, 0.7, 1] }} transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }} className="h-3 w-3 rounded-full bg-red" />
+                  <motion.span  className="h-3 w-3 rounded-full bg-red" />
                   <span className="h-0.5 flex-1 bg-red" /><span className="rounded-full bg-red px-2 text-[10px] font-bold text-white">{fmt12(now, lang)}</span>
                 </motion.div>
               )}
@@ -315,7 +316,7 @@ export default function DayPage() {
       <AnimatePresence>
       {gap && (
         <motion.div key="basket" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }} className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center" onClick={() => { setGap(null); setPick(null); }}>
-          <motion.div initial={{ y: 48, opacity: 0, scale: 0.98 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 40, opacity: 0, transition: { duration: 0.2, ease: [0.645, 0.045, 0.355, 1] } }} transition={SPRING.gentle}
+          <motion.div initial={{ y: 12, opacity: 0, scale: 0.985 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 8, opacity: 0 }} transition={SMOOTH}
             onClick={(e) => e.stopPropagation()} className="max-h-[88dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xl font-extrabold">{pick ? `${pick.icon} ${d.pickLength}` : `🧺 ${d.addToDay}`}</h2>

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { MotionConfig } from "motion/react";
-import { SPRING } from "@/lib/motion";
+import { SMOOTH } from "@/lib/motion";
 
 function PullToRefresh() {
   const [pull,setPull]=useState(0);
@@ -51,5 +51,5 @@ function PullToRefresh() {
 
 /** Shared motion defaults and standalone iOS refresh gesture. */
 export function MotionProvider({ children }: { children: React.ReactNode }) {
-  return <MotionConfig reducedMotion="user" transition={SPRING.spatial}><PullToRefresh/>{children}</MotionConfig>;
+  return <MotionConfig reducedMotion="user" transition={SMOOTH}><PullToRefresh/>{children}</MotionConfig>;
 }

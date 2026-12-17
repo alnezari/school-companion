@@ -17,7 +17,7 @@
   --color-green-soft: #DDF3E5;
   --color-kid: #FFF7E6;
   /* motion tokens (mirrored in lib/motion.ts) */
-  --d-fast: 120ms; --d-base: 220ms; --d-slow: 320ms;
+  --d-fast: 120ms; --d-base: 230ms; --d-slow: 320ms;
   --e-out: cubic-bezier(.165,.84,.44,1); --e-move: cubic-bezier(.645,.045,.355,1);
 }
 
@@ -26,10 +26,41 @@ body { font-family: var(--font-body); background: var(--color-paper); color: var
 .font-display { font-family: var(--font-display); }
 button { cursor: pointer; }
 
-@keyframes pop { 0% { transform: scale(.4); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
-@keyframes rise { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes pop { 0% { transform: scale(.88); } 60% { transform: scale(1.05); } 100% { transform: scale(1); } }
+@keyframes rise { from { transform: translateY(6px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes confetti { 0% { transform: translateY(-10vh) rotate(0); opacity: 1; } 100% { transform: translateY(110vh) rotate(720deg); opacity: 0; } }
 .pop { animation: pop .45s cubic-bezier(.2,.9,.3,1.4) both; }
-.rise { animation: rise .35s ease-out both; }
+.rise { animation: rise var(--d-base) var(--e-out) both; }
 .confetti span { position: fixed; top: 0; width: 10px; height: 16px; animation: confetti 2.4s linear forwards; }
 @media (prefers-reduced-motion: reduce) { .pop, .rise, .confetti span { animation: none; } }
+
+/* Plain HTML controls share the same touch feedback without a React animation wrapper.
+   Motion-controlled buttons opt out to avoid double scaling. */
+@layer base {
+  :where(button:not([data-motion-press]), a[data-smooth-press]) {
+    transition-property: scale, color, background-color, border-color;
+    transition-duration: var(--d-fast);
+    transition-timing-function: var(--e-out);
+  }
+  :where(button:not([data-motion-press]):not(:disabled):not([aria-disabled="true"]), a[data-smooth-press]):active {
+    scale: .98;
+  }
+}
+@keyframes smooth-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes smooth-panel { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.smooth-backdrop { animation: smooth-fade var(--d-fast) var(--e-out) both; }
+.smooth-dialog { animation: smooth-panel var(--d-base) var(--e-out) both; }
+[data-motion-press] { scale: none !important; }
+.smooth-ring { transition: stroke-dashoffset var(--d-base) var(--e-out), stroke var(--d-base) var(--e-out), opacity var(--d-fast) var(--e-out); }
+.smooth-progress { transition: width var(--d-base) var(--e-out); }
+.smooth-check { transition: opacity var(--d-fast) var(--e-out), scale var(--d-base) var(--e-out); }
+.smooth-page-dot { transition: width var(--d-base) var(--e-out), background-color var(--d-fast) var(--e-out); }
+@property --badge-progress { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+.smooth-badge-ring { transition: --badge-progress var(--d-base) var(--e-out); }
+@media (prefers-reduced-motion: reduce) {
+  .smooth-backdrop, .smooth-dialog { animation: none; }
+  .smooth-progress, .smooth-check, .smooth-page-dot, .smooth-badge-ring, .smooth-ring { transition: none; }
+  :where(button, a[data-smooth-press]) { transition-duration: 0ms !important; }
+  :where(button, a[data-smooth-press]):active { scale: none !important; }
+  .smooth-check { scale: none !important; }
+}

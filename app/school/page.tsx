@@ -32,7 +32,7 @@ function Cover({ period, entry, d, ...rest }: { period: Period; entry: Entry | n
   const meta = SUBJECTS[period.subject_key as SubjectKey];
   const brief = entry ? ([entry.lesson, entry.topic].find(Boolean) as string) || entry.raw_text.slice(0, 80) : d.emptyCard;
   return (
-    <motion.button {...rest} className="relative flex h-56 w-full select-none flex-col overflow-hidden text-start text-white shadow-md" style={{ background: meta.color, borderRadius: 18 }}>
+    <motion.button data-motion-press {...rest} className="relative flex h-56 w-full select-none flex-col overflow-hidden text-start text-white shadow-md" style={{ background: meta.color, borderRadius: 18 }}>
       <span className="pointer-events-none absolute inset-0" style={{ background: "linear-gradient(160deg, rgba(255,255,255,.16), rgba(0,0,0,.10))" }} />
       <span className="absolute inset-y-0 start-0 w-2.5 bg-black/20" /><span className="absolute inset-y-0 start-2.5 w-px bg-white/30" />
       <div className="relative flex flex-1 flex-col py-4 pe-4 ps-6">
@@ -229,7 +229,7 @@ export default function KidPage() {
                 </motion.div>
                 <AnimatePresence>
                   {allDone && bagOpen && !allPacked && finished.length > 0 && (
-                    <motion.button key="packall" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={SPRING.gentle} whileTap={TAP} onClick={packAll}
+                    <motion.button data-motion-press key="packall" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={SPRING.gentle} whileTap={TAP} onClick={packAll}
                       className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3 font-display text-lg font-extrabold text-white shadow-md">
                       {d.packAll} <span className="text-xl leading-none">↓</span>
                     </motion.button>

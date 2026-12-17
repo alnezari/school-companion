@@ -4,17 +4,18 @@ import Link from "next/link";
 import { useLang } from "@/lib/lang";
 import { t } from "@/lib/i18n";
 import { KidTop } from "@/components/KidTop";
-import { motion, animate, useMotionValue, useTransform } from "motion/react";
-import { SPRING, enter } from "@/lib/motion";
+import { motion, animate, useMotionValue, useTransform, useReducedMotion } from "motion/react";
+import { SPRING, enter, SMOOTH } from "@/lib/motion";
 import { loadDayStars } from "@/lib/day";
 import { loadAllPeriodCounts, loadAllProgress, loadSettings, type ProgressWithWeek } from "@/lib/data";
 import { addDays, todayISO, weekday, formatDate } from "@/lib/schedule";
 
 // Always encouraging: counts stars, full days, full weeks and streaks. Never scores, never "behind", never what comes later.
 function CountUp({ value }: { value: number }) {
-  const mv = useMotionValue(0);
+  const mv = useMotionValue(value);
+  const reduced = useReducedMotion();
   const text = useTransform(mv, (v) => Math.round(v).toString());
-  useEffect(() => { const c = animate(mv, value, { duration: 0.9, ease: [0.165, 0.84, 0.44, 1] }); return () => c.stop(); }, [value, mv]);
+  useEffect(() => { if (reduced) { mv.set(value); return; } const c = animate(mv, value, SMOOTH); return () => c.stop(); }, [value, mv, reduced]);
   return <motion.span className="font-display text-7xl font-extrabold text-[#F27D26]">{text}</motion.span>;
 }
 
@@ -96,7 +97,7 @@ export default function StarsPage() {
                 {stats.weeks.map(([start, w], i) => (
                   <div key={start} className="flex flex-1 flex-col items-center gap-1">
                     <div className="font-display font-extrabold">{w.stars}</div>
-                    <motion.div initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ ...SPRING.gentle, delay: 0.3 + i * 0.06 }} className="w-full origin-bottom rounded-t-xl bg-[#F27D26]" style={{ height: `${Math.max(6, (w.stars / max) * 100)}%` }} />
+                    <motion.div initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ ...SPRING.gentle, delay: Math.min(i,3) * 0.02 }} className="w-full origin-bottom rounded-t-xl bg-[#F27D26]" style={{ height: `${Math.max(6, (w.stars / max) * 100)}%` }} />
                     <div className="text-[11px] text-ink-2">{formatDate(start, lang)}</div>
                   </div>
                 ))}
