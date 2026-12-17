@@ -28,11 +28,12 @@ const history = [],
     current_page: 2,
     total_pages: 30,
     completed_at: null,
-    metadata: {},
-    cover_path: "",
+    metadata: { frontPhoto: true },
+    cover_path: "fixture.jpg",
     started_at: new Date().toISOString(),
   };
 let quest = null;
+const signing = Promise.withResolvers();
 const firstSnapshot = Promise.withResolvers();
 const api = createServer(async (req, res) => {
   const path = new URL(req.url, url).pathname;
@@ -59,7 +60,7 @@ const api = createServer(async (req, res) => {
       data = {};
       break;
     case "/rest/v1/settings":
-      data = [{ value: "Test", key: "child_name" }];
+      data = [{ value: "TAYM", key: "child_name" }];
       break;
     case "/rest/v1/family_members":
       data = [{ user_id: user.id }];
@@ -103,6 +104,21 @@ const api = createServer(async (req, res) => {
           : progress.delete(row.item_key);
       data = [];
       break;
+    case "/storage/v1/object/sign/book-covers":
+      await signing.promise;
+      data = [
+        {
+          path: "fixture.jpg",
+          signedURL: "/object/sign/book-covers/fixture.jpg",
+        },
+      ];
+      break;
+    case "/storage/v1/object/sign/book-covers/fixture.jpg":
+      res.setHeader("Content-Type", "image/svg+xml");
+      res.end(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>',
+      );
+      return;
     case "/rest/v1/reading_books":
       data = [book];
       break;
@@ -142,15 +158,42 @@ page.on("response", (r) => {
 const button = (name) => page.getByRole("button", { name, exact: true });
 const visible = async (text) =>
   page.getByText(text, { exact: true }).first().waitFor();
-async function unlock() {
-  await button("Unlock parent access").click();
-  const form = page.getByRole("dialog");
-  const [a, b] = (await form.innerText()).match(/\d+/g);
-  await form.locator("input").fill("0");
-  await button("Unlock").click();
-  await visible("Try again");
-  await form.locator("input").fill(String(Number(a) * Number(b)));
-  await button("Unlock").click();
+async function keypad(code) {
+  for (const digit of code) await button(digit).tap();
+}
+async function unlock(setup = false) {
+  await button("Unlock parent access").tap();
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor();
+  assert.equal(
+    await dialog.locator("input, textarea, [contenteditable]").count(),
+    0,
+  );
+  if (setup) {
+    await visible("Set a 4-digit PIN");
+    for (const [width, height] of [
+      [1180, 820],
+      [640, 360],
+      [820, 1180],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const box = await button("0").boundingBox();
+      assert(box && box.y + box.height <= height && box.y >= 0);
+    }
+    await keypad("0111");
+    await visible("Confirm PIN");
+    await keypad("0123");
+    await visible("PINs didn’t match. Start again.");
+    await keypad("0123");
+    await visible("Confirm PIN");
+  } else {
+    await visible("Enter PIN");
+    await keypad("0000");
+    await visible("Incorrect PIN. Try again.");
+    await button("9").tap();
+    await button("Backspace").tap();
+  }
+  await keypad("0123");
   await button("Lock parent access").waitFor();
 }
 try {
@@ -169,13 +212,14 @@ try {
   await page.locator("input[type=password]").fill("fixture");
   await page.locator("form button").first().click();
   await visible("My Library");
+  await visible("Hi TAYM 👋");
   assert.equal(await page.getByText("My Quest").count(), 0);
   await page.goto(url + "/quest");
   await visible("My Library");
   assert(!history.some((x) => x[0].includes("quest")));
   console.log("PASS login and locked direct navigation");
   await context.setOffline(true);
-  await unlock();
+  await unlock(true);
   await visible("My Quest");
   await context.setOffline(false);
   await page.getByText("My school", { exact: true }).click();
@@ -208,6 +252,19 @@ try {
   console.log("PASS week history, offline lock, progress reload");
   await page.goto(url + "/books");
   await button("Lock parent access").waitFor();
+  await visible("Fixture Book");
+  assert.equal(
+    await page.getByRole("img", { name: "Fixture Book" }).count(),
+    0,
+  );
+  const signs = () =>
+    history.filter(([path]) => path === "/storage/v1/object/sign/book-covers")
+      .length;
+  signing.resolve();
+  await page.waitForFunction(() =>
+    Array.from(document.images).some((i) => i.naturalWidth === 10),
+  );
+  const atOpen = signs();
   await page.getByText("Fixture Book").first().click();
   await page.getByLabel("Pages read", { exact: true }).first().fill("5");
   await Promise.all([
@@ -219,7 +276,16 @@ try {
     button("Save & Close").click(),
   ]);
   assert.equal(book.current_page, 5);
-  console.log("PASS library progress");
+  await button("Done").click();
+  await page.getByRole("link", { name: "Home" }).click();
+  await visible("Hi TAYM 👋");
+  await page.getByText("My Library", { exact: true }).click();
+  await visible("Fixture Book");
+  await visible("5 out of 30 pages");
+  assert.equal(signs(), atOpen);
+  console.log(
+    "PASS library progress, non-blocking photos and reuse across navigation",
+  );
   await page.goto(url + "/quest");
   await visible("Explore");
   await page
@@ -257,6 +323,7 @@ try {
   process.exitCode = 1;
 } finally {
   firstSnapshot.resolve();
+  signing.resolve();
   await browser.close();
   api.close();
 }

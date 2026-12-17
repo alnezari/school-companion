@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { sameOrigin } from "../lib/request";
-import { challenge } from "../lib/admin";
+import { recentRead } from "../lib/launch";
+import { pinVerifier } from "../lib/admin";
 import { validISBN } from "../lib/book-recognition";
 import catalog from "../lib/quest/catalog.json";
 import { fluentArt } from "../lib/quest/artwork";
@@ -23,10 +24,30 @@ test("only same-origin requests pass the write guard", () => {
   ])
     assert(!check(origin));
 });
-test("the challenge is solvable without credentials or network", () => {
-  const { question, answer } = challenge();
-  const [a, b] = question.split(" × ").map(Number);
-  assert.equal(a * b, Number(answer));
+test("offline PINs preserve leading zeroes and only store a salted verifier", async () => {
+  const a = await pinVerifier("0123");
+  const salt = a.split(".")[0];
+  assert.notEqual(a, await pinVerifier("0123"));
+  assert.equal(a, await pinVerifier("0123", salt));
+  assert.notEqual(a, await pinVerifier("1230", salt));
+  for (const invalid of ["123", "12345", "0ABC"])
+    await assert.rejects(pinVerifier(invalid));
+});
+test("launch reads share only within one session and recover after invalidation and errors", async () => {
+  let calls = 0;
+  const cache = recentRead(async () => {
+    if (++calls === 3) throw Error("offline");
+    return calls;
+  });
+  const scope = { user: "fixture" };
+  const a = cache.read(scope);
+  assert.equal(a, cache.read(scope));
+  assert.equal(await a, 1);
+  assert.equal(await cache.read({ ...scope }), 2);
+  cache.invalidate(scope);
+  await assert.rejects(cache.read(scope));
+  assert.equal(await cache.read(scope), 4);
+  assert.equal(await cache.read(scope, true), 5);
 });
 test("ISBN checksum rejects corrupt scans", () => {
   assert(validISBN("9780306406157"));

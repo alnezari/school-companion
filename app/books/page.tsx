@@ -8,26 +8,14 @@ import {
   scanPhoto,
   validISBN,
   lookupBook,
-  coverUrls,
   categoryFor,
   type Match,
 } from "@/lib/book-recognition";
 import { BusyOverlay } from "@/components/BusyOverlay";
 import { supabase } from "@/lib/supabase/client";
 import { AdminLock, useAdmin } from "@/components/AdminMode";
-type Book = {
-  id: string;
-  title: string;
-  cover_path: string;
-  total_pages: number;
-  current_page: number;
-  completed_at: string | null;
-  started_at: string;
-  cover?: string;
-  lookup_status?: string;
-  metadata?: Match | null;
-  isbn?: string | null;
-};
+import { coverUrls } from "@/lib/cover-urls";
+import { type Book, firstShelves, shelf, photoLinks } from "@/lib/shelf";
 const parentAction =
   "min-h-10 rounded-xl bg-paper px-3 py-2 text-sm font-semibold text-ink-2 disabled:opacity-50";
 const primary =
@@ -66,6 +54,7 @@ function CoverImage({
   fallback,
   title,
   cls,
+  deferred,
   onMissing,
   onFound,
 }: {
@@ -74,6 +63,7 @@ function CoverImage({
   fallback?: string;
   title: string;
   cls: string;
+  deferred?: boolean;
   onMissing?: () => void;
   onFound?: () => void;
 }) {
@@ -87,6 +77,10 @@ function CoverImage({
     <img
       key={src}
       src={src}
+      decoding="async"
+      referrerPolicy="no-referrer"
+      loading={deferred ? "lazy" : "eager"}
+      fetchPriority={deferred ? "low" : "auto"}
       onLoad={() => onFound?.()}
       onError={() => setI((n) => n + 1)}
       alt={title}
@@ -121,11 +115,12 @@ function Heart({ filled }: { filled: boolean }) {
     </svg>
   );
 }
-function Cover({ b }: { b: Book }) {
+function Cover({ b, deferred }: { b: Book; deferred?: boolean }) {
   return (
     <div className="relative aspect-[3/4] overflow-hidden rounded-e-xl rounded-s-sm bg-green-soft shadow-md">
       <CoverImage
-        key={b.id + String(b.metadata?.coverId)}
+        key={b.id + String(b.metadata?.coverId) + (b.cover || "")}
+        deferred={deferred}
         isbn={
           b.lookup_status === "matched" && !b.metadata?.frontPhoto
             ? b.isbn
@@ -158,7 +153,7 @@ function ShelfPages({
   active = false,
 }: {
   books: Book[];
-  render: (b: Book) => React.ReactNode;
+  render: (b: Book, deferred: boolean) => React.ReactNode;
   active?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -189,7 +184,9 @@ function ShelfPages({
               (active ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-5")
             }
           >
-            {books.slice(i * size, i * size + size).map(render)}
+            {books
+              .slice(i * size, i * size + size)
+              .map((b) => render(b, i !== index))}
           </div>
         ))}
       </div>
@@ -269,7 +266,7 @@ export default function Books() {
     (en: string, ar: string) => (lang === "ar" ? ar : en),
     [lang],
   );
-  const { unlocked: parent } = useAdmin();
+  const { unlocked: parent, scope } = useAdmin();
   const [editBook, setEditBook] = useState<Book | null>(null),
     [editRating, setEditRating] = useState(false),
     [reopen, setReopen] = useState(false),
@@ -323,41 +320,66 @@ export default function Books() {
     [hearts, setHearts] = useState(0),
     [difficulty, setDifficulty] = useState(""),
     [ratingBook, setRatingBook] = useState<Book | null>(null);
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const sb = supabase();
-      const { data, error } = await sb
-        .from("reading_books")
-        .select("*")
-        .order("started_at", { ascending: false });
-      if (error) throw error;
-      const rows = data as Book[];
-      const paths = rows
-        .filter((b) => b.metadata?.frontPhoto && b.cover_path)
-        .map((b) => b.cover_path);
-      const signed = paths.length
-        ? await sb.storage.from("book-covers").createSignedUrls(paths, 3600)
-        : null;
-      const urls = new Map(signed?.data?.map((x) => [x.path, x.signedUrl]));
-      setBooks(
-        rows.map((b) => ({ ...b, cover: urls.get(b.cover_path) ?? undefined })),
-      );
-    } catch {
-      setError(
-        tr(
-          "Could not load books. Please try again.",
-          "تعذر تحميل الكتب، حاول مرة أخرى.",
-        ),
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [tr]);
+  const request = useRef(0);
+  const load = useCallback(
+    async (refresh = true) => {
+      if (!scope) return;
+      const id = ++request.current;
+      setError("");
+      try {
+        const rows = await shelf.read(scope, refresh);
+        if (id !== request.current) return;
+        setBooks(rows);
+        setLoading(false);
+        // The shelf and public covers can render while private links are signed.
+        if (!rows.some((b) => b.metadata?.frontPhoto)) return;
+        const links = await photoLinks(scope, rows);
+        if (id !== request.current) return;
+        function attach(b: Book) {
+          const cover = links.get(b.cover_path);
+          return cover ? { ...b, cover } : b;
+        }
+        setBooks(rows.map(attach));
+        setSelected((b) => b && attach(b));
+        setEditBook((b) => b && attach(b));
+        if (
+          rows.some(
+            (b) =>
+              b.metadata?.frontPhoto &&
+              b.cover_path &&
+              !links.has(b.cover_path),
+          )
+        )
+          throw Error("Missing photo");
+      } catch {
+        if (request.current === id)
+          setError(
+            tr(
+              "Could not load all books or covers. Please try again.",
+              "تعذر تحميل بعض الكتب أو الأغلفة، حاول مرة أخرى.",
+            ),
+          );
+      } finally {
+        if (request.current === id) setLoading(false);
+      }
+    },
+    [tr, scope],
+  );
   useEffect(() => {
-    void load();
+    setBooks([]);
+    setLoading(true);
+    void load(false);
+    return () => {
+      request.current++;
+    };
   }, [load]);
+  useEffect(() => {
+    function refresh() {
+      if (!document.hidden && mode === "home" && !busy) void load();
+    }
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [load, mode, busy]);
   useEffect(() => {
     if (parent) return;
     setReopen(false);
@@ -868,12 +890,7 @@ export default function Books() {
       setBusy(false);
     }
   }
-  const done = books
-      .filter((b) => b.completed_at)
-      .sort((a, b) =>
-        String(b.completed_at).localeCompare(String(a.completed_at)),
-      ),
-    active = books.filter((b) => !b.completed_at);
+  const { done, active } = firstShelves(books);
   const group = selected?.completed_at ? done : active;
   const index = group.findIndex((b) => b.id === selected?.id);
   const pct = selected
@@ -1083,7 +1100,7 @@ export default function Books() {
                     <ShelfPages
                       key={done.length}
                       books={done}
-                      render={(b) => (
+                      render={(b, deferred) => (
                         <button
                           key={b.id}
                           onClick={() => open(b)}
@@ -1099,7 +1116,7 @@ export default function Books() {
                             }
                             transition={{ duration: 0.5 }}
                           >
-                            <Cover b={b} />
+                            <Cover b={b} deferred={deferred} />
                             <span
                               role="img"
                               aria-label={tr("Completed", "مكتمل")}
@@ -1213,14 +1230,14 @@ export default function Books() {
                     active
                     key={active.length}
                     books={active}
-                    render={(b) => (
+                    render={(b, deferred) => (
                       <button
                         key={b.id}
                         onClick={() => open(b)}
                         className="flex min-w-0 items-center gap-3 rounded-3xl bg-white p-3 text-start shadow-sm"
                       >
                         <div className="w-20 shrink-0">
-                          <Cover b={b} />
+                          <Cover b={b} deferred={deferred} />
                         </div>
                         <div className="min-w-0 flex-1">
                           <h3 className="line-clamp-2 font-display text-xl font-extrabold">

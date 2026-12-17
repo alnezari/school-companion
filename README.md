@@ -9,9 +9,15 @@ One family, one Next.js deployment on Vercel, one Supabase project. Node 24 and 
 | Library | /books | Shared reading_books, private book-covers, record_reading_page for conditional page updates |
 | Quest | /quest | Local catalog and art, family-checked /api/quest, service-only quest_progress |
 
-The offline arithmetic lock on an already loaded page controls the interface. Its user-scoped device cookie persists across reloads and tabs. A locked Quest route redirects home and the Quest bundle is loaded only after the client gate passes. Each API verifies its own authorization. Badge reviews require online password confirmation. PIN login uses a service-only row lock, five failures and a 15-minute cooldown. Email sign-in remains available.
+The four-digit admin lock works offline on an already loaded page. An adult must set and confirm the PIN in each browser or installed app before handing the device to a child. The keypad uses buttons to keep the system keyboard closed. Only a salted verifier is stored locally for the signed-in user. Clearing site data resets enrollment and signs the device out. The unlocked state persists across reloads and tabs. A locked Quest route redirects home and the Quest bundle is loaded only after the client gate passes. Each API verifies its own authorization. Badge reviews require online password confirmation. The separate six-digit family login uses a service-only row lock, five failures and a 15-minute cooldown. Email sign-in remains available.
 
-Public signup is off. In Supabase Auth keep email login and magic links enabled and require recent sign-in for password changes. An email invitation creates an identity only. Access to family data requires explicit membership. All members currently share the same capabilities. Before adding accounts with different permissions, define those permissions on the server and in RLS. The arithmetic challenge cannot identify the builder.
+Public signup is off. In Supabase Auth keep email login and magic links enabled and require recent sign-in for password changes. An email invitation creates an identity only. Access to family data requires explicit membership. All members currently share the same capabilities. Before adding accounts with different permissions, define those permissions on the server and in RLS. The local admin PIN cannot identify the builder.
+
+## Opening an app
+
+The launcher prepares the current School snapshot and Library shelf after a short idle period, or on selection. A signed-in session can reuse a read for 15 seconds. Writes invalidate or refresh it, and returning from the background refreshes the open week or shelf. Pull-to-refresh starts a new session cache. Keep history, personal photos and Quest progress out of persistent caches.
+
+Library renders rows before photo signing finishes. Signed links are reused in memory for up to 50 minutes within their one-hour lifetime while paths are unchanged. Only the first shelf pages warm public catalog art. Other pages load at lower priority. Unlocked Quest draws from its bundled catalog independently of the progress request.
 
 ## Local work
 

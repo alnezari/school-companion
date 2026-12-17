@@ -3,14 +3,22 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
+import type { SessionScope } from "@/lib/launch";
 import { supabase } from "@/lib/supabase/client";
-import { ADMIN_COOKIE, challenge } from "@/lib/admin";
+import { AdminPin } from "./AdminPin";
+import { ADMIN_COOKIE } from "@/lib/admin";
 import { kidBtn } from "./KidTop";
 
-const Mode = createContext({ unlocked: false, ready: false, toggle: () => {} });
+const Mode = createContext({
+  scope: null as SessionScope | null,
+  unlocked: false,
+  ready: false,
+  toggle: () => {},
+});
 export const useAdmin = () => useContext(Mode);
 function savedUser() {
   return document.cookie
@@ -32,11 +40,9 @@ function remember(id: string) {
 }
 export function AdminMode({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<string | null>(null);
+  const scope = useMemo(() => (user ? { user } : null), [user]);
   const [unlocked, setUnlocked] = useState(false);
-  const [prompt, setPrompt] = useState<ReturnType<typeof challenge> | null>(
-    null,
-  );
-  const [wrong, setWrong] = useState(false);
+  const [prompt, setPrompt] = useState(false);
   useEffect(() => {
     // Retire the old per-device family password verifier on first visit.
     try {
@@ -56,12 +62,16 @@ export function AdminMode({ children }: { children: ReactNode }) {
         remember("");
       setUser(id);
       setUnlocked(!!id && savedUser() === id);
-      if (!id) setPrompt(null);
+      if (!id || event === "USER_UPDATED") setPrompt(false);
     });
     return () => subscription.unsubscribe();
   }, []);
   useEffect(() => {
-    const sync = () => setUnlocked(!!user && savedUser() === user);
+    const sync = () => {
+      const open = !!user && savedUser() === user;
+      setUnlocked(open);
+      if (open) setPrompt(false);
+    };
     window.addEventListener("storage", sync);
     window.addEventListener("pageshow", sync);
     window.addEventListener("focus", sync);
@@ -77,74 +87,22 @@ export function AdminMode({ children }: { children: ReactNode }) {
       setUnlocked(false);
       return;
     }
-    setWrong(false);
-    setPrompt(challenge());
+    if (user) setPrompt(true);
   }
   return (
-    <Mode.Provider value={{ unlocked, ready: user !== null, toggle }}>
+    <Mode.Provider value={{ scope, unlocked, ready: user !== null, toggle }}>
       {children}
-      {prompt && (
-        <div
-          className="smooth-backdrop fixed inset-0 z-[110] grid place-items-center bg-black/40 p-4"
-          onClick={() => setPrompt(null)}
-        >
-          <form
-            role="dialog"
-            aria-modal="true"
-            aria-label="Parent access"
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setPrompt(null);
-            }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (
-                !user ||
-                new FormData(e.currentTarget).get("answer") !== prompt.answer
-              ) {
-                setWrong(true);
-                e.currentTarget.reset();
-                return;
-              }
-              remember(user);
-              setUnlocked(true);
-              setPrompt(null);
-            }}
-            className="smooth-dialog w-full max-w-sm rounded-2xl bg-white p-5"
-          >
-            <label className="block text-xl font-bold" dir="ltr">
-              {prompt.question} = ?
-              <input
-                autoFocus
-                required
-                inputMode="numeric"
-                name="answer"
-                autoComplete="off"
-                className="mt-4 w-full rounded-xl border border-line p-3"
-              />
-            </label>
-            {wrong && (
-              <p role="alert" className="mt-2 text-red">
-                Try again
-              </p>
-            )}
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                className={kidBtn}
-                onClick={() => setPrompt(null)}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="rounded-xl bg-accent px-4 text-white"
-              >
-                Unlock
-              </button>
-            </div>
-          </form>
-        </div>
+      {prompt && user && (
+        <AdminPin
+          key={user}
+          user={user}
+          close={() => setPrompt(false)}
+          unlock={() => {
+            remember(user);
+            setUnlocked(true);
+            setPrompt(false);
+          }}
+        />
       )}
     </Mode.Provider>
   );

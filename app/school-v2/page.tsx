@@ -4,6 +4,7 @@ import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { kidBtn } from "@/components/KidTop";
 import { enter, TAP, SMOOTH, QUICK } from "@/lib/motion";
 import Link from "next/link";
+import { currentWeek, fetchWeek } from "@/lib/school-read";
 import { supabase } from "@/lib/supabase/client";
 import { AdminLock, useAdmin } from "@/components/AdminMode";
 import { addDays, todayISO } from "@/lib/schedule";
@@ -68,7 +69,7 @@ export default function SchoolV2() {
     [pending, setPending] = useState<string[]>([]);
   const pendingRef = useRef(new Set<string>());
   const reduced = useReducedMotion();
-  const { unlocked: parent, ready: adminReady } = useAdmin();
+  const { unlocked: parent, ready: adminReady, scope } = useAdmin();
 
   const [items, setItems] = useState<DBItem[]>([]),
     [plans, setPlans] = useState<Plan[]>([]),
@@ -83,19 +84,14 @@ export default function SchoolV2() {
         setError("");
       }
       try {
-        const { data, error } = await supabase().rpc("school_snapshot", {
-          p_offset: offset,
-        });
+        if (!scope) return;
+        const data =
+          offset === 0
+            ? await currentWeek.read(scope, silent)
+            : await fetchWeek(offset);
         if (id !== revision.current || (silent && pendingRef.current.size))
           return;
-        if (
-          error ||
-          !data?.userId ||
-          typeof data.start !== "string" ||
-          !Array.isArray(data.plans) ||
-          !Array.isArray(data.items) ||
-          !Array.isArray(data.completed)
-        )
+        if (data.userId !== scope.user)
           throw Error("Could not load school data.");
         const keys: string[] = data.completed;
         setStart(data.start);
@@ -115,9 +111,9 @@ export default function SchoolV2() {
           );
       }
     },
-    [offset],
+    [offset, scope],
   );
-  const canLoad = restored && adminReady && (parent || offset === 0);
+  const canLoad = !!scope && restored && adminReady && (parent || offset === 0);
   const ready = canLoad && loadedOffset === offset;
   useEffect(() => {
     if (!canLoad) return;
@@ -201,6 +197,7 @@ export default function SchoolV2() {
       setError("Progress could not be saved. Please try again.");
       return false;
     } finally {
+      if (scope) currentWeek.invalidate(scope);
       pendingRef.current.delete(dbKey);
       setPending([...pendingRef.current]);
     }
@@ -376,6 +373,7 @@ export default function SchoolV2() {
     } catch {
       setError("Progress could not be saved. Please try again.");
     } finally {
+      if (scope) currentWeek.invalidate(scope);
       dbKeys.forEach((k) => pendingRef.current.delete(k));
       setPending([...pendingRef.current]);
     }

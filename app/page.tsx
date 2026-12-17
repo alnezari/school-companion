@@ -2,36 +2,62 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
+import { recentRead } from "@/lib/launch";
+import { currentWeek } from "@/lib/school-read";
+import { prepareShelf } from "@/lib/shelf";
 import { motion } from "motion/react";
 import { useLang } from "@/lib/lang";
 import { t } from "@/lib/i18n";
 import { AdminLock, useAdmin } from "@/components/AdminMode";
 import { TAP, enter } from "@/lib/motion";
 
+const childName = recentRead(async () => {
+  const { data, error } = await supabase()
+    .from("settings")
+    .select("value")
+    .eq("key", "child_name")
+    .maybeSingle();
+  if (error) throw error;
+  return data?.value || "TAYM";
+}, 300000);
+
 export default function Launcher() {
   const router = useRouter();
   const [lang] = useLang();
   const d = t(lang);
-  const { unlocked } = useAdmin();
-  const [name, setName] = useState("Taym");
+  const { unlocked, scope } = useAdmin();
+  const [name, setName] = useState("TAYM");
   useEffect(() => {
-    let current = true;
-    void supabase()
-      .from("settings")
-      .select("value")
-      .eq("key", "child_name")
-      .maybeSingle()
-      .then(({ data }) => {
-        if (current && data?.value) setName(data.value);
-      });
+    if (!scope) return;
+    let active = true;
+    childName
+      .read(scope)
+      .then((value) => {
+        if (active) setName(value);
+      })
+      .catch(() => {});
+    const timer = window.setTimeout(() => {
+      if (
+        document.hidden ||
+        (navigator as Navigator & { connection?: { saveData?: boolean } })
+          .connection?.saveData
+      )
+        return;
+      void currentWeek.read(scope).catch(() => {});
+      void prepareShelf(scope).catch(() => {});
+    }, 250);
     return () => {
-      current = false;
+      active = false;
+      window.clearTimeout(timer);
     };
-  }, []);
+  }, [scope]);
   useEffect(() => {
     router.prefetch("/school-v2");
     router.prefetch("/books");
   }, [router]);
+  useEffect(() => {
+    if (unlocked) router.prefetch("/quest");
+  }, [router, unlocked]);
   const apps = [
     {
       href: "/school-v2",
@@ -55,8 +81,10 @@ export default function Launcher() {
       bg: "linear-gradient(160deg,#9274EE,#5134A8)",
     },
   ].filter((a) => a.href !== "/quest" || unlocked);
-  // Navigation starts immediately; touch feedback never delays routing.
   function open(href: string) {
+    if (scope && href === "/books") void prepareShelf(scope).catch(() => {});
+    if (scope && href === "/school-v2")
+      void currentWeek.read(scope).catch(() => {});
     router.push(href);
   }
   return (
