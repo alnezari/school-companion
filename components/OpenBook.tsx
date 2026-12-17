@@ -81,7 +81,7 @@ export function OpenBook({ layoutId, period, entry, done, d, onClose, onFinish, 
                 <div className="text-center font-display text-xl font-extrabold">{d.finishedHow}</div>
                 <div className="mt-3 grid grid-cols-3 gap-2">
                   {([["easy", "😄", d.feelEasy, d.feelEasySub], ["ok", "🙂", d.feelOk, d.feelOkSub], ["hard", "😕", d.feelHard, d.feelHardSub]] as const).map(([k, face, label, sub], i) => (
-                    <motion.button key={k} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...SPRING.gentle, delay: 0.25 + i * 0.06 }} whileTap={{ scale: 0.94 }}
+                    <motion.button data-motion-press key={k} initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...SPRING.gentle, delay: Math.min(i,3) * 0.02 }} whileTap={{ scale: 0.98 }}
                       onClick={(e) => { stop(e); onFinish(k); }} className="rounded-2xl border-2 border-line bg-paper px-2 py-4 text-center">
                       <div className="text-4xl">{face}</div>
                       <div className="mt-1 font-display text-lg font-extrabold">{label}</div>
@@ -94,7 +94,7 @@ export function OpenBook({ layoutId, period, entry, done, d, onClose, onFinish, 
           </div>
         </motion.div>
       </motion.div>
-      <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }} className="mt-3 text-sm text-white/80">{d.tapToClose}</motion.p>
+      <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base }} className="mt-3 text-sm text-white/80">{d.tapToClose}</motion.p>
     </motion.div>
   );
 }

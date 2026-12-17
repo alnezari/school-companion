@@ -20,8 +20,8 @@ export function ParentGate({ pin, d, onClose }: { pin: string; d: Dict; onClose:
     } else { setWrong(true); setValue(""); }
   }
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
-      <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="w-full max-w-xs rounded-3xl bg-white p-6 shadow-xl rise">
+    <div className="smooth-backdrop fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
+      <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="smooth-dialog w-full max-w-xs rounded-3xl bg-white p-6 shadow-xl">
         <h2 className="font-display text-xl font-extrabold">{d.pinTitle}</h2>
         <p className="text-ink-2 mb-4">{d.pinBody}</p>
         <input autoFocus inputMode="numeric" type="password" value={value} onChange={(e) => { setValue(e.target.value); setWrong(false); }}

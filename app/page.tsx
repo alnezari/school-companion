@@ -26,17 +26,17 @@ export default function Launcher() {
     { href: "/books", icon: "📚", title: lang === "ar" ? "مكتبتي" : "My Library", sub: lang === "ar" ? "اقرأ واجمع كتبك" : "Read and grow your bookshelf", bg: "linear-gradient(160deg,#65C98C,#1E8E4E)" },
     { href: "/quest", icon: "🧭", title: "My Quest", sub: "Discover, create and earn badges", bg: "linear-gradient(160deg,#9274EE,#5134A8)" },
   ];
-  // Press, a short squash, then go. The page fades in on the other side.
-  function open(href: string) { setTimeout(() => router.push(href), 110); }
+  // Navigation starts immediately; touch feedback never delays routing.
+  function open(href: string) { router.push(href); }
   return (
     <main className="min-h-dvh bg-kid px-4 pb-8 pt-4 sm:px-6 lg:px-10">
       <motion.header {...enter(0)} className="mx-auto flex max-w-5xl items-start justify-between gap-3">
         <h1 className="font-display text-3xl font-extrabold sm:text-4xl">{d.hi} {name} 👋</h1>
-        <motion.button whileTap={TAP} transition={SPRING.follow} onClick={() => { if (settings.parent_pin_enabled === "false") { try { sessionStorage.setItem(UNLOCK_KEY, "1"); } catch {} router.push("/parent"); } else setGate(true); }} className={`${kidBtn} text-base`}>🔒 {d.parents}</motion.button>
+        <motion.button data-motion-press whileTap={TAP} transition={SPRING.follow} onClick={() => { if (settings.parent_pin_enabled === "false") { try { sessionStorage.setItem(UNLOCK_KEY, "1"); } catch {} router.push("/parent"); } else setGate(true); }} className={`${kidBtn} text-base`}>🔒 {d.parents}</motion.button>
       </motion.header>
       <div className="mx-auto mt-8 grid max-w-5xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 sm:gap-5">
         {apps.map((a, i) => (
-          <motion.button key={a.href} {...enter(i + 1)} whileTap={{ scale: 0.95 }} onClick={() => open(a.href)}
+          <motion.button data-motion-press key={a.href} {...enter(i + 1)} whileTap={TAP} onClick={() => open(a.href)}
             className="flex min-h-56 flex-col items-center justify-center rounded-[2rem] p-8 text-center text-white shadow-lg sm:min-h-72" style={{ background: a.bg }}>
             <span className="text-7xl drop-shadow sm:text-8xl">{a.icon}</span>
             <span className="mt-4 font-display text-3xl font-extrabold sm:text-4xl">{a.title}</span>
@@ -45,7 +45,7 @@ export default function Launcher() {
         ))}
       </div>
       <motion.div {...enter(4)} className="mx-auto mt-6 flex max-w-5xl justify-center">
-        <motion.a whileTap={TAP} transition={SPRING.follow} href="/stars" className={`${kidBtn} px-6`}>⭐ {d.stars}</motion.a>
+        <motion.a data-motion-press whileTap={TAP} transition={SPRING.follow} href="/stars" className={`${kidBtn} px-6`}>⭐ {d.stars}</motion.a>
       </motion.div>
       {gate && <ParentGate pin={settings.parent_pin || "1234"} d={d} onClose={() => setGate(false)} />}
     </main>

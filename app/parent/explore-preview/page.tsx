@@ -24,7 +24,7 @@ function Gallery({p,large=false}:{p:Place;large?:boolean}){
  {photos.length>1&&<span className="absolute bottom-1 left-1 rounded-full bg-black/60 px-2 text-xs text-white">{photos.length} صور</span>}
  </div>
 }
-const iconBtn="inline-flex h-10 w-10 items-center justify-center rounded-full text-teal-800 transition active:scale-95 hover:bg-teal-50";
+const iconBtn="inline-flex h-10 w-10 items-center justify-center rounded-full text-teal-800 transition active:scale-[.98] hover:bg-teal-50";
 function Contacts({p}:{p:Place}){const [lon,lat]=(p.point||"").split(",");const url=p.point?"https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(lat+","+lon)+"&travelmode=driving":"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(p.name+" الخبر");return <div className="flex items-center gap-1">
  <a className={iconBtn} href={url} target="_blank" rel="noreferrer" aria-label={p.point?"الاتجاهات":"البحث عن الموقع"} title={p.point?"الاتجاهات":"البحث عن الموقع"}><Icon name="route"/></a>
  {p.phone&&<a className={iconBtn} href={"tel:"+p.phone.replace(/ /g,"")} aria-label="اتصال" title="اتصال"><Icon name="phone"/></a>}
