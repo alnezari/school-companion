@@ -40,7 +40,11 @@ export default function SchoolV2(){
  useEffect(()=>{if(ready&&!parent&&offset!==0)updateView(subject,0,true)},[ready,parent,offset,subject]);
  async function save(key:string,value:boolean,session=false){const dbKey=session?"session:"+key:key;if(!uid||pendingRef.current.has(dbKey))return false;pendingRef.current.add(dbKey);setPending([...pendingRef.current]);setError("");const setter=session?setSessions:setChecked;const apply=(v:boolean)=>setter(old=>v?[...new Set([...old,key])]:old.filter(x=>x!==key));apply(value);try{const {error:e}=await supabase().from("school_v2_progress").upsert({user_id:uid,item_key:dbKey,completed:value,updated_at:new Date().toISOString()});if(e)throw e;return true}catch{apply(!value);setError("Progress could not be saved. Please try again.");return false}finally{pendingRef.current.delete(dbKey);setPending([...pendingRef.current])}}
  useEffect(()=>{if(!note&&!celebration)return;const close=(e:KeyboardEvent)=>{if(e.key==="Escape"){setNote(null);setCelebration(null)}};window.addEventListener("keydown",close);return()=>window.removeEventListener("keydown",close)},[note,celebration]);
- const start=addDays(today,-weekday(today)+offset*7), previous=addDays(start,-7), selected=subject===null?null:subjects[subject], sessionKey=selected?sessionKeyFor(start,selected[0]):"";
+ // Prepare for the upcoming school week as soon as its official plan is imported.
+ // Never jump to an unpublished or distant future week; keep navigation relative to this default.
+ const calendarStart=addDays(today,-weekday(today)), upcomingStart=addDays(calendarStart,7);
+ const defaultStart=plans.some(p=>p.week_start===upcomingStart)?upcomingStart:calendarStart;
+ const start=addDays(defaultStart,offset*7), previous=addDays(start,-7), selected=subject===null?null:subjects[subject], sessionKey=selected?sessionKeyFor(start,selected[0]):"";
  const own=items.filter(i=>i.subject===selected?.[0]), currentPlan=plans.find(p=>p.week_start===start), previousPlan=plans.find(p=>p.week_start===previous);
  const core=!!selected&&isCoreSubject(selected[0]), work=subjectWork(items,selected?.[0]||"",start);
  const sections=[{title:"Last week",color:"#268A68",key:"review",items:work.review,checkable:core},{title:"This week",color:"#326CC7",key:"prepare",items:work.prepare,checkable:core},{title:"Homework",color:"#B77829",key:"homework",items:work.homework,checkable:true},{title:"Quizzes & exams",color:"#7953B4",key:"assessment",items:work.assessment,checkable:true}].filter(s=>core||s.items.length>0);
