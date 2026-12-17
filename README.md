@@ -11,6 +11,8 @@ One family, one Next.js deployment on Vercel, one Supabase project. Node 24 and 
 
 The offline arithmetic lock on an already loaded page controls the interface. Its user-scoped device cookie persists across reloads and tabs. A locked Quest route redirects home and the Quest bundle is loaded only after the client gate passes. Each API verifies its own authorization. Badge reviews require online password confirmation. PIN login uses a service-only row lock, five failures and a 15-minute cooldown. Email sign-in remains available.
 
+Public signup is off. In Supabase Auth keep email login and magic links enabled and require recent sign-in for password changes. An email invitation creates an identity only. Access to family data requires explicit membership. All members currently share the same capabilities. Before adding accounts with different permissions, define those permissions on the server and in RLS. The arithmetic challenge cannot identify the builder.
+
 ## Local work
 
 Use npm ci and npm run dev. The service role key stays on the server. Public connection overrides and required variables are listed in .env.example. Point local testing at disposable data. Production credentials must never enter previews. Run npm run check and npm audit before a release.
@@ -29,6 +31,8 @@ In another terminal run `CHROME_PATH=/path/to/chromium node tests/browser.mjs`. 
 ## Database and release
 
 On an empty Supabase project apply db/core.sql, db/010_reading_books.sql, db/011_school_v2.sql, db/quest.sql and db/platform.sql in order. Provision family membership explicitly for an existing Auth user. PIN is optional. Restrict access to the service role and use a bcrypt digest of the hex SHA-256 of the six digits, a colon and the first family UUID. Never put a real PIN into a migration. The existing project has its own applied history. Never replay the bootstrap there.
+
+On a disposable fresh bootstrap run `psql -v ON_ERROR_STOP=1 -f tests/access.sql` with the database owner connection. It tests two synthetic identities, PIN lockout, protected reads and writes, and conflicting Library updates inside a rolled-back transaction.
 
 The one-time db/retire.sql is only for the original database after its recovery checkpoint and application cutover. Historical school rows are preserved in the private school_history archive with source paths to the original private documents. No UI or automation depends on that archive.
 
