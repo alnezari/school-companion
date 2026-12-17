@@ -57,7 +57,7 @@ export default function SchoolV2() {
     [sessions, setSessions] = useState<string[]>([]),
     [note, setNote] = useState<Item | null>(null),
     [offset, setOffset] = useState(0),
-    [ready, setReady] = useState(false),
+    [loadedOffset, setLoadedOffset] = useState<number | null>(null),
     [start, setStart] = useState(todayISO),
     [hasEarlier, setHasEarlier] = useState(false),
     [restored, setRestored] = useState(false);
@@ -79,7 +79,7 @@ export default function SchoolV2() {
     async (silent = false) => {
       const id = ++revision.current;
       if (!silent) {
-        setReady(false);
+        setLoadedOffset(null);
         setError("");
       }
       try {
@@ -91,6 +91,8 @@ export default function SchoolV2() {
         if (
           error ||
           !data?.userId ||
+          typeof data.start !== "string" ||
+          !Array.isArray(data.plans) ||
           !Array.isArray(data.items) ||
           !Array.isArray(data.completed)
         )
@@ -105,7 +107,7 @@ export default function SchoolV2() {
         setSessions(
           keys.filter((k) => k.startsWith("session:")).map((k) => k.slice(8)),
         );
-        setReady(true);
+        setLoadedOffset(offset);
       } catch (e) {
         if (revision.current === id && !silent)
           setError(
@@ -116,18 +118,22 @@ export default function SchoolV2() {
     [offset],
   );
   const canLoad = restored && adminReady && (parent || offset === 0);
+  const ready = canLoad && loadedOffset === offset;
   useEffect(() => {
     if (!canLoad) return;
     void load();
+    return () => {
+      revision.current++;
+    };
+  }, [load, canLoad]);
+  useEffect(() => {
+    if (!ready) return;
     const refresh = () => {
       if (!document.hidden && !pendingRef.current.size) void load(true);
     };
     document.addEventListener("visibilitychange", refresh);
-    return () => {
-      revision.current++;
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [load, canLoad]);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [load, ready]);
   useEffect(() => {
     const restore = () => {
       const query = new URLSearchParams(window.location.search);
@@ -394,8 +400,8 @@ export default function SchoolV2() {
   const primary =
     "min-h-14 rounded-2xl bg-green px-5 py-3 font-display text-xl font-extrabold text-white shadow-sm disabled:opacity-50";
   const parentButton = <AdminLock />;
-  const weekNumber = schoolWeekNumber(start, plans),
-    dateLabel = weekLabel(start);
+  const weekNumber = ready ? schoolWeekNumber(start, plans) : null,
+    dateLabel = ready ? weekLabel(start) : "\u00a0";
 
   const weekControl = (
     <div
@@ -406,7 +412,7 @@ export default function SchoolV2() {
         <button
           aria-label="Previous week"
           className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-white/60 disabled:opacity-25"
-          disabled={!hasEarlier}
+          disabled={!ready || !hasEarlier}
           onClick={() => updateView(subject, offset - 1, true)}
         >
           <SchoolIcon name="back" cls="h-4 w-4" />

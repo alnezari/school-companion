@@ -33,6 +33,7 @@ const history = [],
     started_at: new Date().toISOString(),
   };
 let quest = null;
+const firstSnapshot = Promise.withResolvers();
 const api = createServer(async (req, res) => {
   const path = new URL(req.url, url).pathname;
   res.setHeader("Access-Control-Allow-Origin", url);
@@ -64,6 +65,7 @@ const api = createServer(async (req, res) => {
       data = [{ user_id: user.id }];
       break;
     case "/rest/v1/rpc/school_snapshot": {
+      await firstSnapshot.promise;
       const start = body.p_offset === 0 ? "2026-12-20" : "2026-12-13";
       data = {
         start,
@@ -177,7 +179,12 @@ try {
   await visible("My Quest");
   await context.setOffline(false);
   await page.getByText("My school", { exact: true }).click();
+  await visible("Loading school plans…");
+  const week = page.locator('[aria-label="School week"]');
+  assert.equal((await week.innerText()).trim(), "School week");
+  firstSnapshot.resolve();
   await visible("Week 17");
+  await visible("20–24 Dec");
   await page.getByText("Mathematics", { exact: true }).click();
   await button("Previous week").click();
   await visible("Week 16");
@@ -249,6 +256,7 @@ try {
   );
   process.exitCode = 1;
 } finally {
+  firstSnapshot.resolve();
   await browser.close();
   api.close();
 }
