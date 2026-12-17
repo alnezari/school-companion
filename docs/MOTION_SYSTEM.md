@@ -17,4 +17,4 @@ The approved motion direction is **Smooth**: calm, responsive, natural, and unob
 - No new animation dependencies, network calls, or data/schema changes.
 
 ## Regression checklist
-Home launch/back; school week navigation, notes, completion, progress and save failures; day drag and rescheduling; library book selection, swipe and save; quest filters, badge dialog and progress; parent controls; reduced motion; mobile and tablet touch. Test production builds before release.
+Home launch/back; school week navigation, notes, completion, progress and save failures; library book selection, swipe and save; quest filters, badge dialog and progress; parent controls; reduced motion; mobile and tablet touch. Test production builds before release.

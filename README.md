@@ -1,26 +1,39 @@
-# Tomorrow First
+# Taym’s App
 
-A school companion for Taym (Grade 2) and his parents. The child's side shows tomorrow's classes in period order; the parents' side shows the whole week, the teacher's exact words, homework, and a confidence bar for every uploaded plan.
+One family, one Next.js deployment on Vercel, one Supabase project. Node 24 and npm with a committed lockfile. No background jobs in the web deployment.
 
-- **App**: Next.js on Vercel (free Hobby plan). Live at https://tomorrow-first.vercel.app
-- **Data**: Supabase (Postgres, Realtime, Storage, one family login). Schema in `db/`.
-- **Reader**: one Claude request per uploaded plan or timetable. The fixed rulebooks live in `rules/` and are sent with every request. Placement onto the timetable is done in code (`lib/placement.ts`), never by the AI.
+| Area | Entry point | Data boundary |
+| --- | --- | --- |
+| Shared | / and /login | Supabase Auth, family_members and a single readable child_name preference |
+| School | /school-v2 | Read-only plans and items, per-user progress, school_snapshot for one consistent week |
+| Library | /books | Shared reading_books, private book-covers, record_reading_page for conditional page updates |
+| Quest | /quest | Local catalog and art, family-checked /api/quest, service-only quest_progress |
 
-## Running
-Only one secret is needed: `ANTHROPIC_API_KEY` (set in Vercel). See `.env.example`.
+The offline arithmetic lock on an already loaded page controls the interface. Its user-scoped device cookie persists across reloads and tabs. A locked Quest route redirects home and the Quest bundle is loaded only after the client gate passes. Each API verifies its own authorization. Badge reviews require online password confirmation. PIN login uses a service-only row lock, five failures and a 15-minute cooldown. Email sign-in remains available.
 
+## Local work
+
+Use npm ci and npm run dev. The service role key stays on the server. Public connection overrides and required variables are listed in .env.example. Point local testing at disposable data. Production credentials must never enter previews. Run npm run check and npm audit before a release.
+
+The isolated browser test uses a local HTTP fixture. With Chromium installed, run the following from the repository in a disposable checkout. Rebuild without test variables before using the checkout normally.
+
+```sh
+export NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:4321 NEXT_PUBLIC_SUPABASE_KEY=public-test
+export SUPABASE_SERVICE_ROLE_KEY=server-test
+npm run build
+npm start -- -H 127.0.0.1 -p 3210
 ```
-npm install
-npm run dev
-```
 
-## Where things are
-- `app/page.tsx` – the child's launcher (School plan, My day, stars, parents lock)
-- `app/school/page.tsx` – tomorrow's classes; `app/day/page.tsx` – his afternoon timeline; `app/stars/page.tsx` – stars from every app
-- `app/parent/page.tsx` – the parents' launcher; `app/parent/school/` – week, weeks, calendar, uploads; `app/parent/day/` – day window and activities; `app/parent/settings/` – name, PIN, language
-- `app/api/parse-week/route.ts`, `app/api/parse-timetable/route.ts` – the readers
-- `app/api/ping/route.ts` + `vercel.json` – daily keep-alive so the free Supabase project never pauses
-- `lib/subjects.ts` – subject colours, icons, names; `lib/day.ts` – the daily plan data
-- `lib/i18n.ts` – all app labels in Arabic and English
-- `db/` – database schema and seeds (applied through the Supabase migration history)
-- `scripts/seed-week2.ts` – Week 2 entered by hand from the PDF (also a fixture for placement)
+In another terminal run `CHROME_PATH=/path/to/chromium node tests/browser.mjs`. This tests the production bundle and real route handlers against synthetic data. It cannot validate hosted credentials.
+
+## Database and release
+
+On an empty Supabase project apply db/core.sql, db/010_reading_books.sql, db/011_school_v2.sql, db/quest.sql and db/platform.sql in order. Provision family membership explicitly for an existing Auth user. PIN is optional. Restrict access to the service role and use a bcrypt digest of the hex SHA-256 of the six digits, a colon and the first family UUID. Never put a real PIN into a migration. The existing project has its own applied history. Never replay the bootstrap there.
+
+The one-time db/retire.sql is only for the original database after its recovery checkpoint and application cutover. Historical school rows are preserved in the private school_history archive with source paths to the original private documents. No UI or automation depends on that archive.
+
+Release from main after testing the exact Git tree. Verify the Vercel deployment SHA and production alias, sign-in, denied requests, current and previous weeks, progress, covers and Quest relock. For a code regression restore a compatible deployment. Once obsolete tables are retired, roll forward or restore the matching database checkpoint before reverting across that boundary.
+
+## School ingestion
+
+The saved MySchool 2.0 Import automation checks the official Drive folder Thursday through Saturday at 18:00 Riyadh time. Follow rules/myschool-v2.md and AGENTS.md. It owns plans and items only. Preserve stable item IDs, manual overrides, source revision and review comments. Progress belongs exclusively to the signed-in user. The dashboard selects the next Sunday when its plan exists, otherwise the current Sunday. Deadlines and assessment dates can cross plan boundaries.

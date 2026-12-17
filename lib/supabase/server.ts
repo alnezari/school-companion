@@ -9,11 +9,27 @@ export async function supabaseServer() {
       getAll: () => store.getAll(),
       setAll: (list) => {
         try {
-          list.forEach(({ name, value, options }) => store.set(name, value, options));
+          list.forEach(({ name, value, options }) =>
+            store.set(name, value, options),
+          );
         } catch {
           /* called from a Server Component: ignore */
         }
       },
     },
   });
+}
+
+export async function familyUser() {
+  const sb = await supabaseServer();
+  const {
+    data: { user },
+  } = await sb.auth.getUser();
+  if (!user) return null;
+  const { data, error } = await sb
+    .from("family_members")
+    .select("user_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  return error || !data ? null : user;
 }

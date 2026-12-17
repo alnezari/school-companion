@@ -1,0 +1,20 @@
+{
+  "css": { "parser": { "tailwindDirectives": true } },
+  "linter": {
+    "rules": {
+      "preset": "none",
+      "correctness": {
+        "preset": "recommended",
+        "useExhaustiveDependencies": "warn"
+      },
+      "suspicious": {
+        "noDoubleEquals": "error",
+        "noFallthroughSwitchClause": "error",
+        "noDuplicateObjectKeys": "error",
+        "noImplicitAnyLet": "error",
+        "noAsyncPromiseExecutor": "error"
+      },
+      "security": { "preset": "recommended" }
+    }
+  }
+}
