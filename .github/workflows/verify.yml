@@ -20,4 +20,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm ci --ignore-scripts
+      - run: node node_modules/playwright-core/cli.js install --with-deps webkit
       - run: npm run verify
+        env:
+          TEST_WEBKIT: "1"

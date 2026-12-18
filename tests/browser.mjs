@@ -1,6 +1,7 @@
+import { bookApi, bookFlow } from "./book-flow.mjs";
 import { createServer } from "node:http";
 import assert from "node:assert/strict";
-import { chromium } from "playwright-core";
+import { chromium, webkit } from "playwright-core";
 const url = "http://localhost:3210";
 const user = {
 	id: "00000000-0000-4000-8000-000000000001",
@@ -13,8 +14,30 @@ const user = {
 const token = Buffer.from(
 	JSON.stringify({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 }),
 ).toString("base64url");
+const pair = await crypto.subtle.generateKey(
+	{ name: "ECDSA", namedCurve: "P-256" },
+	true,
+	["sign", "verify"],
+);
+const jwk = {
+	...(await crypto.subtle.exportKey("jwk", pair.publicKey)),
+	kid: crypto.randomUUID(),
+	alg: "ES256",
+	use: "sig",
+};
+const input =
+	Buffer.from(
+		JSON.stringify({ alg: "ES256", kid: jwk.kid, typ: "JWT" }),
+	).toString("base64url") +
+	"." +
+	token;
+const signature = await crypto.subtle.sign(
+	{ name: "ECDSA", hash: "SHA-256" },
+	pair.privateKey,
+	Buffer.from(input),
+);
 const session = {
-	access_token: "e30." + token + ".test",
+	access_token: input + "." + Buffer.from(signature).toString("base64url"),
 	refresh_token: "fixture",
 	expires_in: 3600,
 	token_type: "bearer",
@@ -33,8 +56,13 @@ const history = [],
 		started_at: new Date().toISOString(),
 	};
 let quest = null;
+let failProgress = false;
+let failedPhoto = false;
+let signCount = 0;
+const versions = {};
 const signing = Promise.withResolvers();
 const firstSnapshot = Promise.withResolvers();
+const snapshotStarted = Promise.withResolvers();
 const api = createServer(async (req, res) => {
 	const path = new URL(req.url, url).pathname;
 	res.setHeader("Access-Control-Allow-Origin", url);
@@ -44,6 +72,7 @@ const api = createServer(async (req, res) => {
 		"GET,POST,OPTIONS,PATCH,DELETE",
 	);
 	if (req.method === "OPTIONS") return res.end();
+	if (await bookApi(req, res, path)) return;
 	let raw = "";
 	for await (const chunk of req) raw += chunk;
 	const body = raw ? JSON.parse(raw) : {};
@@ -52,6 +81,9 @@ const api = createServer(async (req, res) => {
 		await new Promise((r) => setTimeout(r, Number(process.env.PROFILE)));
 	let data;
 	switch (path) {
+		case "/auth/v1/.well-known/jwks.json":
+			data = { keys: [jwk] };
+			break;
 		case "/auth/v1/token":
 			data = session;
 			break;
@@ -68,6 +100,7 @@ const api = createServer(async (req, res) => {
 			data = [{ user_id: user.id }];
 			break;
 		case "/rest/v1/rpc/school_snapshot": {
+			snapshotStarted.resolve();
 			await firstSnapshot.promise;
 			const start = body.p_offset === 0 ? "2026-12-20" : "2026-12-13";
 			data = {
@@ -96,26 +129,41 @@ const api = createServer(async (req, res) => {
 					},
 				],
 				completed: [...progress],
+				versions,
 			};
 			break;
 		}
-		case "/rest/v1/school_v2_progress":
-			for (const row of [body].flat())
-				row.completed
-					? progress.add(row.item_key)
-					: progress.delete(row.item_key);
-			data = [];
+		case "/rest/v1/rpc/save_school_progress":
+			if (failProgress) {
+				res.statusCode = 409;
+				data = { message: "conflict" };
+				break;
+			}
+			for (const row of body.p_changes) {
+				if (row.value) progress.add(row.key);
+				else progress.delete(row.key);
+				versions[row.key] = new Date().toISOString();
+			}
+			data = versions;
 			break;
 		case "/storage/v1/object/sign/book-covers":
 			await signing.promise;
+			signCount++;
 			data = [
 				{
 					path: "fixture.jpg",
-					signedURL: "/object/sign/book-covers/fixture.jpg",
+					signedURL:
+						"/object/sign/book-covers/fixture.jpg?attempt=" + signCount,
 				},
 			];
 			break;
 		case "/storage/v1/object/sign/book-covers/fixture.jpg":
+			if (!process.env.PROFILE && !failedPhoto) {
+				failedPhoto = true;
+				res.statusCode = 403;
+				res.end();
+				return;
+			}
 			res.setHeader("Content-Type", "image/svg+xml");
 			res.end(
 				'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>',
@@ -134,7 +182,17 @@ const api = createServer(async (req, res) => {
 							cover_path: "",
 						})),
 					]
-				: [book];
+				: [
+						book,
+						{
+							...book,
+							id: "2",
+							title: "No photo",
+							lookup_status: "matched",
+							metadata: { coverId: 25, googleId: "sample" },
+							cover_path: "",
+						},
+					];
 			break;
 		case "/rest/v1/rpc/record_reading_page":
 			book.current_page = body.p_page;
@@ -155,19 +213,45 @@ const api = createServer(async (req, res) => {
 	res.end(JSON.stringify(data));
 });
 await new Promise((resolve) => api.listen(4321, "127.0.0.1", resolve));
-const browser = await chromium.launch({
-	executablePath: process.env.CHROME_PATH,
-});
+const browser = process.env.WEBKIT
+	? await webkit.launch({ executablePath: webkit.executablePath() })
+	: await chromium.launch({
+			executablePath: process.env.CHROME_PATH,
+		});
 const context = await browser.newContext({
 	viewport: { width: 820, height: 1180 },
 	hasTouch: true,
 });
 const page = await context.newPage();
-page.setDefaultTimeout(7500);
+page.setDefaultTimeout(12000);
+console.log("Browser", browser.browserType().name(), browser.version());
 const errors = [];
+const questAssets = [];
+page.on("request", (req) => {
+	const path = new URL(req.url()).pathname;
+	if (
+		path.includes("/api/quest") ||
+		path.includes("/quest/") ||
+		/\/chunks\/2[.-]/.test(path)
+	)
+		questAssets.push(path);
+});
+const external = [];
+await context.route(/^https:/, (route) => {
+	external.push(new URL(route.request().url()).hostname);
+	return route.abort();
+});
+await context.addInitScript(() => {
+	window.greetings = [];
+	new MutationObserver(() => {
+		const text = document.querySelector("h1")?.textContent;
+		if (text?.includes("👋") && window.greetings.at(-1) !== text)
+			window.greetings.push(text);
+	}).observe(document, { childList: true, subtree: true, characterData: true });
+});
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("response", (r) => {
-	if (r.status() >= 400) console.log(r.status(), r.url().split("?")[0]);
+	if (r.status() >= 400) console.log("Fixture response", r.status());
 });
 const button = (name) => page.getByRole("button", { name, exact: true });
 const visible = async (text) =>
@@ -234,19 +318,51 @@ try {
 		await page.locator("form button").first().click();
 		await visible("My Library");
 		await visible("Hi TAYM 👋");
+		const idle = history.length;
+		await page.waitForTimeout(450);
+		assert.deepEqual(await page.evaluate(() => window.greetings), [
+			"Hi TAYM 👋",
+		]);
+		assert.deepEqual(
+			history.slice(idle),
+			[],
+			"Home fetched data without intent",
+		);
+		assert(
+			!history.some(([path]) =>
+				/reading_books|school_snapshot|book-covers|quest/.test(path),
+			),
+		);
+		assert.equal(
+			history.filter(([path]) => path.endsWith("/settings")).length,
+			2,
+			"only PIN discovery and fixture self-test",
+		);
+		await button("Unlock parent access").tap();
+		await button("Cancel").tap();
+		assert.equal(await page.getByText("My Quest").count(), 0);
 		assert.equal(await page.getByText("My Quest").count(), 0);
 		await page.goto(url + "/quest");
 		await visible("My Library");
 		assert(!history.some((x) => x[0].includes("quest")));
+		assert.deepEqual(questAssets, []);
 		console.log("PASS login and locked direct navigation");
+		const lockBegin = history.length;
 		await context.setOffline(true);
 		await unlock(true);
+		assert.equal(history.length, lockBegin);
 		await visible("My Quest");
 		await context.setOffline(false);
 		await page.getByText("My school", { exact: true }).click();
 		await visible("Loading school plans…");
 		const week = page.locator('[aria-label="School week"]');
 		assert.equal((await week.innerText()).trim(), "School week");
+		await Promise.race([snapshotStarted.promise, page.waitForTimeout(2000)]);
+		assert.equal(
+			history.filter(([p]) => p.endsWith("/school_snapshot")).length,
+			1,
+		);
+		assert(!history.some(([p]) => /book-covers|reading_books/.test(p)));
 		firstSnapshot.resolve();
 		await visible("Week 17");
 		await visible("20–24 Dec");
@@ -260,7 +376,30 @@ try {
 		await unlock();
 		await context.setOffline(false);
 		const check = page.getByRole("checkbox").first();
+		failProgress = true;
 		await check.click();
+		await page
+			.getByRole("alert")
+			.filter({ hasText: "Progress could not be confirmed" })
+			.waitFor();
+		await page.waitForFunction(
+			() =>
+				document
+					.querySelector("[role=checkbox]")
+					?.getAttribute("aria-checked") === "false",
+		);
+		failProgress = false;
+		await page.getByRole("button", { name: "Retry" }).click();
+		await check.waitFor();
+		await Promise.all([
+			page.waitForResponse(
+				(r) =>
+					r.url().endsWith("/save_school_progress") &&
+					r.status() === 200 &&
+					r.request().method() === "POST",
+			),
+			check.click(),
+		]);
 		await page.waitForFunction(
 			() =>
 				document
@@ -286,6 +425,7 @@ try {
 			Array.from(document.images).some((i) => i.naturalWidth === 10),
 		);
 		const atOpen = signs();
+		assert.equal(atOpen, 2, "one renewal for expired image");
 		await page.getByText("Fixture Book").first().click();
 		await page.getByLabel("Pages read", { exact: true }).first().fill("5");
 		await Promise.all([
@@ -307,6 +447,7 @@ try {
 		console.log(
 			"PASS library progress, non-blocking photos and reuse across navigation",
 		);
+		await bookFlow(page, button, visible);
 		await page.goto(url + "/quest");
 		await visible("Explore");
 		await page
@@ -327,11 +468,35 @@ try {
 		await visible("Explore");
 		await page.locator("input[type=checkbox]:checked").first().waitFor();
 		await button("Close badge").click();
-		await button("Lock parent access").click();
+		const other = await context.newPage();
+		await other.goto(url);
+		await other.getByRole("button", { name: "Lock parent access" }).click();
+		await other.close();
 		await visible("My Library");
 		await page.goBack();
 		await page.waitForTimeout(400);
 		assert.equal(await page.getByText("My Quest").count(), 0);
+		assert.deepEqual(external, []);
+		await page.goto(url);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.evaluate(() => localStorage.setItem("lang", "ar"));
+		await page.reload();
+		await visible("أهلًا TAYM 👋");
+		assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
+		assert(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		);
+		await page.evaluate(() =>
+			localStorage.removeItem(
+				"taym.admin-pin.v1.00000000-0000-4000-8000-000000000001",
+			),
+		);
+		await page.reload();
+		await button("Unlock parent access").tap();
+		await visible("Set a 4-digit PIN");
+		await button("Cancel").tap();
 		assert.deepEqual(errors, []);
 		console.log("PASS Quest start, mission, relock, history");
 	}

@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import chromium from "@sparticuz/chromium";
@@ -14,18 +14,9 @@ const env = {
 	NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:4321",
 	NEXT_PUBLIC_SUPABASE_KEY: "public-test",
 	SUPABASE_SERVICE_ROLE_KEY: "server-test",
-	...Object.fromEntries(
-		[
-			"LD_LIBRARY_PATH",
-			"NODE_EXTRA_CA_CERTS",
-			"HTTPS_PROXY",
-			"HTTP_PROXY",
-			"NO_PROXY",
-			"SSL_CERT_FILE",
-		]
-			.filter((k) => process.env[k])
-			.map((k) => [k, process.env[k]]),
-	),
+	...(process.env.LD_LIBRARY_PATH
+		? { LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH }
+		: {}),
 };
 const options = { cwd: dir, env, stdio: "inherit" };
 const next = resolve("node_modules/next/dist/bin/next");
@@ -77,6 +68,14 @@ try {
 		await delay(100);
 	}
 	run("tests/browser.mjs");
+	if (process.env.TEST_WEBKIT === "1") {
+		env.WEBKIT = "1";
+		env.PLAYWRIGHT_BROWSERS_PATH =
+			process.env.PLAYWRIGHT_BROWSERS_PATH ||
+			join(homedir(), ".cache", "ms-playwright");
+		run("tests/browser.mjs");
+		delete env.WEBKIT;
+	}
 	if (process.env.PROFILE) {
 		env.PROFILE = process.env.PROFILE;
 		env.SAMPLES = process.env.SAMPLES || "5";

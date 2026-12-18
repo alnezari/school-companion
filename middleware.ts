@@ -17,22 +17,31 @@ export async function middleware(req: NextRequest) {
       },
     },
   });
-  const { data } = await supabase.auth.getUser();
+  // Validate the signed, unexpired token for routing only. API handlers
+  // still recheck the user and family membership. RLS guards client reads.
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims.sub;
+  function redirect(url: URL) {
+    const response = NextResponse.redirect(url);
+    for (const cookie of res.cookies.getAll()) response.cookies.set(cookie);
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
   if (
     req.nextUrl.pathname === "/quest" &&
-    data.user &&
-    req.cookies.get(ADMIN_COOKIE)?.value !== data.user.id
+    userId &&
+    req.cookies.get(ADMIN_COOKIE)?.value !== userId
   )
-    return NextResponse.redirect(new URL("/", req.url));
+    return redirect(new URL("/", req.url));
   const isLogin = req.nextUrl.pathname.startsWith("/login");
-  if (!data.user && !isLogin) {
+  if (!userId && !isLogin) {
     const url = req.nextUrl.clone();
     url.pathname = "/login";
     if (req.nextUrl.pathname === "/school-v2")
       url.searchParams.set("next", req.nextUrl.pathname + req.nextUrl.search);
-    return NextResponse.redirect(url);
+    return redirect(url);
   }
-  if (data.user && isLogin) {
+  if (userId && isLogin) {
     const url = req.nextUrl.clone();
     const next = req.nextUrl.searchParams.get("next");
     if (next && (next === "/school-v2" || next.startsWith("/school-v2?"))) {
@@ -43,7 +52,7 @@ export async function middleware(req: NextRequest) {
       url.pathname = "/";
       url.search = "";
     }
-    return NextResponse.redirect(url);
+    return redirect(url);
   }
   return res;
 }

@@ -14,8 +14,14 @@ import {
 import { BusyOverlay } from "@/components/BusyOverlay";
 import { supabase } from "@/lib/supabase/client";
 import { AdminLock, useAdmin } from "@/components/AdminMode";
-import { coverUrls } from "@/lib/cover-urls";
-import { type Book, firstShelves, shelf, photoLinks } from "@/lib/shelf";
+import { saveCover } from "@/lib/private-cover";
+import {
+  type Book,
+  firstShelves,
+  shelf,
+  photoLinks,
+  forgetPhotos,
+} from "@/lib/shelf";
 const parentAction =
   "min-h-10 rounded-xl bg-paper px-3 py-2 text-sm font-semibold text-ink-2 disabled:opacity-50";
 const primary =
@@ -23,11 +29,27 @@ const primary =
 const field =
   "mt-1 w-full rounded-xl border border-line bg-white px-3 py-2.5 text-lg font-semibold text-ink";
 async function compress(file: File): Promise<Blob> {
+  if (
+    !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+    file.size > 16 * 1024 * 1024
+  )
+    throw Error("Invalid photo");
   const url = URL.createObjectURL(file);
   try {
     const im = new Image();
     im.src = url;
-    await im.decode();
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error("Image timed out")), 10000);
+      im.decode()
+        .then(resolve, reject)
+        .finally(() => clearTimeout(timer));
+    });
+    if (
+      !im.naturalWidth ||
+      im.naturalWidth * im.naturalHeight > 50000000 ||
+      Math.max(im.naturalWidth, im.naturalHeight) > 12000
+    )
+      throw Error("Invalid size");
     const canvas = document.createElement("canvas");
     const scale = Math.min(1, 1100 / Math.max(im.width, im.height));
     canvas.width = Math.max(1, Math.round(im.width * scale));
@@ -49,30 +71,20 @@ async function compress(file: File): Promise<Blob> {
   }
 }
 function CoverImage({
-  isbn,
-  metadata,
   fallback,
+  renew,
   title,
   cls,
   deferred,
-  onMissing,
-  onFound,
 }: {
-  isbn?: string | null;
-  metadata?: Match | null;
   fallback?: string;
+  renew?: () => void;
   title: string;
   cls: string;
   deferred?: boolean;
-  onMissing?: () => void;
-  onFound?: () => void;
 }) {
   const [i, setI] = useState(0);
-  const urls = [...coverUrls(isbn, metadata), ...(fallback ? [fallback] : [])];
-  const src = urls[i];
-  useEffect(() => {
-    if (!src) onMissing?.();
-  }, [src, onMissing]);
+  const src = i === 0 ? fallback : undefined;
   return src ? (
     <img
       key={src}
@@ -81,8 +93,10 @@ function CoverImage({
       referrerPolicy="no-referrer"
       loading={deferred ? "lazy" : "eager"}
       fetchPriority={deferred ? "low" : "auto"}
-      onLoad={() => onFound?.()}
-      onError={() => setI((n) => n + 1)}
+      onError={() => {
+        setI(1);
+        renew?.();
+      }}
       alt={title}
       className={cls}
     />
@@ -115,23 +129,22 @@ function Heart({ filled }: { filled: boolean }) {
     </svg>
   );
 }
-function Cover({ b, deferred }: { b: Book; deferred?: boolean }) {
+function Cover({
+  b,
+  deferred,
+  renew,
+}: {
+  b: Book;
+  deferred?: boolean;
+  renew: (b: Book) => void;
+}) {
   return (
     <div className="relative aspect-[3/4] overflow-hidden rounded-e-xl rounded-s-sm bg-green-soft shadow-md">
       <CoverImage
         key={b.id + String(b.metadata?.coverId) + (b.cover || "")}
         deferred={deferred}
-        isbn={
-          b.lookup_status === "matched" && !b.metadata?.frontPhoto
-            ? b.isbn
-            : null
-        }
-        metadata={
-          b.lookup_status === "matched" && !b.metadata?.frontPhoto
-            ? b.metadata
-            : null
-        }
-        fallback={b.metadata?.frontPhoto ? b.cover : undefined}
+        fallback={b.cover}
+        renew={() => renew(b)}
         title={b.title}
         cls="h-full w-full object-contain"
       />
@@ -307,7 +320,6 @@ export default function Books() {
     [retrying, setRetrying] = useState(false);
   const scanId = useRef(0);
   const [editing, setEditing] = useState(false),
-    [missingCover, setMissingCover] = useState(false),
     [duplicate, setDuplicate] = useState<Book | null>(null);
   const [category, setCategory] = useState(""),
     [subjects, setSubjects] = useState(""),
@@ -321,6 +333,15 @@ export default function Books() {
     [difficulty, setDifficulty] = useState(""),
     [ratingBook, setRatingBook] = useState<Book | null>(null);
   const request = useRef(0);
+  const renewed = useRef(new Set<string>());
+  function renew(b: Book) {
+    if (!scope || renewed.current.has(b.cover_path)) return;
+    renewed.current.add(b.cover_path);
+    forgetPhotos(scope);
+    void load(false);
+  }
+  const draftId = useRef("");
+  const saving = useRef(false);
   const load = useCallback(
     async (refresh = true) => {
       if (!scope) return;
@@ -329,10 +350,12 @@ export default function Books() {
       try {
         const rows = await shelf.read(scope, refresh);
         if (id !== request.current) return;
-        setBooks(rows);
+        setBooks((old) => {
+          const signed = new Map(old.map((b) => [b.cover_path, b.cover]));
+          return rows.map((b) => ({ ...b, cover: signed.get(b.cover_path) }));
+        });
         setLoading(false);
-        // The shelf and public covers can render while private links are signed.
-        if (!rows.some((b) => b.metadata?.frontPhoto)) return;
+        // Never wait for storage before showing reading progress.
         const links = await photoLinks(scope, rows);
         if (id !== request.current) return;
         function attach(b: Book) {
@@ -342,14 +365,7 @@ export default function Books() {
         setBooks(rows.map(attach));
         setSelected((b) => b && attach(b));
         setEditBook((b) => b && attach(b));
-        if (
-          rows.some(
-            (b) =>
-              b.metadata?.frontPhoto &&
-              b.cover_path &&
-              !links.has(b.cover_path),
-          )
-        )
+        if (rows.some((b) => b.cover_path && !links.has(b.cover_path)))
           throw Error("Missing photo");
       } catch {
         if (request.current === id)
@@ -377,8 +393,15 @@ export default function Books() {
     function refresh() {
       if (!document.hidden && mode === "home" && !busy) void load();
     }
+    const resume = (event: PageTransitionEvent) => {
+      if (event.persisted) refresh();
+    };
     document.addEventListener("visibilitychange", refresh);
-    return () => document.removeEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", resume);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", resume);
+    };
   }, [load, mode, busy]);
   useEffect(() => {
     if (parent) return;
@@ -430,8 +453,6 @@ export default function Books() {
     setIsbn(code);
     setMatch(m);
     setEditing(false);
-    setMissingCover(false);
-    setPhoto(null);
     fillMetadata(m);
     setTitle(m.title);
     setAuthor(m.authors.join(", "));
@@ -483,13 +504,14 @@ export default function Books() {
       });
   }
   function start() {
+    draftId.current = crypto.randomUUID();
     setEditBook(null);
     fillMetadata(null);
     ++scanId.current;
     setScanning(false);
     setError("");
     setEditing(false);
-    setMissingCover(false);
+
     setPhoto(null);
     setTitle("");
     setTotal("");
@@ -503,6 +525,7 @@ export default function Books() {
     setRetrying(true);
     try {
       const m = await lookupBook(b.title, b.isbn || "");
+      if (!m) throw Error("Lookup unavailable");
       const patch = {
         lookup_status: m ? "matched" : "unmatched",
         metadata: m
@@ -519,12 +542,16 @@ export default function Books() {
             }
           : b.metadata,
       };
-      const { error } = await supabase()
+      const { data, error } = await supabase()
         .from("reading_books")
         .update(patch)
-        .eq("id", b.id);
-      if (error) throw error;
-      setSelected({ ...b, ...patch });
+        .eq("id", b.id)
+        .eq("revision", b.revision)
+        .select("revision")
+        .single();
+      if (error || !data) throw Error("Update failed");
+      setSelected({ ...b, ...patch, revision: data.revision });
+      if (scope) shelf.invalidate(scope);
       await load();
     } catch {
       setError(
@@ -539,6 +566,15 @@ export default function Books() {
   }
 
   async function add() {
+    if (saving.current || scanning) return;
+    saving.current = true;
+    try {
+      await submitBook();
+    } finally {
+      saving.current = false;
+    }
+  }
+  async function submitBook() {
     if (editBook) {
       await updateBook();
       return;
@@ -556,7 +592,7 @@ export default function Books() {
     setBusy(true);
     setError("");
     const sb = supabase();
-    const path = photo ? crypto.randomUUID() + ".jpg" : "";
+    const id = (draftId.current ||= crypto.randomUUID());
     try {
       if (isbn) {
         const existing = books.find((b) => b.isbn === isbn);
@@ -565,13 +601,9 @@ export default function Books() {
           return;
         }
       }
-      if (photo) {
-        const u = await sb.storage
-          .from("book-covers")
-          .upload(path, photo, { contentType: "image/jpeg" });
-        if (u.error) throw u.error;
-      }
+      const path = photo ? await saveCover(photo) : "";
       const r = await sb.from("reading_books").insert({
+        id,
         title: title.trim(),
         cover_path: path,
         total_pages: Number(total),
@@ -597,11 +629,23 @@ export default function Books() {
         lookup_status: match ? "matched" : "unmatched",
       });
       if (r.error) {
-        if (path) await sb.storage.from("book-covers").remove([path]);
-        throw r.error;
+        const { data: existing } = await sb
+          .from("reading_books")
+          .select("title,cover_path,isbn,total_pages")
+          .eq("id", id)
+          .maybeSingle();
+        if (
+          !existing ||
+          existing.title !== title.trim() ||
+          existing.cover_path !== path ||
+          existing.isbn !== (isbn || null) ||
+          existing.total_pages !== Number(total)
+        )
+          throw r.error;
       }
       setAddedBook(title.trim());
       setMode("home");
+      if (scope) shelf.invalidate(scope);
       await load();
     } catch {
       setError(
@@ -624,7 +668,7 @@ export default function Books() {
     setMatch(b.lookup_status === "matched" ? b.metadata || null : null);
     fillMetadata(b.metadata || null);
     setEditing(true);
-    setMissingCover(false);
+
     setPhoto(null);
     setMode("new");
   }
@@ -654,14 +698,8 @@ export default function Books() {
     setBusy(true);
     setError("");
     const sb = supabase();
-    const path = photo ? crypto.randomUUID() + ".jpg" : b.cover_path;
     try {
-      if (photo) {
-        const u = await sb.storage
-          .from("book-covers")
-          .upload(path, photo, { contentType: "image/jpeg" });
-        if (u.error) throw u.error;
-      }
+      const path = photo ? await saveCover(photo) : b.cover_path;
       const metadata = {
         ...b.metadata,
         title: title.trim(),
@@ -692,17 +730,17 @@ export default function Books() {
           lookup_status: match ? "matched" : "unmatched",
         })
         .eq("id", b.id)
+        .eq("revision", b.revision)
         .eq("current_page", b.current_page)
         .is("completed_at", null)
         .select("id");
       if (error || !data?.length) {
-        if (photo) await sb.storage.from("book-covers").remove([path]);
         throw Error("Update failed");
       }
-      if (photo && b.cover_path)
-        await sb.storage.from("book-covers").remove([b.cover_path]);
+      if (scope && photo) forgetPhotos(scope);
       setEditBook(null);
       setMode("home");
+      if (scope) shelf.invalidate(scope);
       await load();
     } catch {
       setError(
@@ -743,12 +781,14 @@ export default function Books() {
           },
         })
         .eq("id", b.id)
+        .eq("revision", b.revision)
         .not("completed_at", "is", null)
         .select("id");
       if (error || !data?.length) throw Error("Update failed");
       setReopen(false);
       setSelected(null);
       setMode("home");
+      if (scope) shelf.invalidate(scope);
       await load();
     } catch {
       setError(
@@ -781,18 +821,22 @@ export default function Books() {
     setBusy(true);
     setError("");
     try {
-      const { error } = await supabase().rpc("record_reading_page", {
-        p_book: selected.id,
-        p_page: Number(page),
-        p_expected: selected.current_page,
-      });
-      if (error) throw error;
+      const { data: updated, error } = await supabase().rpc(
+        "record_reading_page",
+        {
+          p_book: selected.id,
+          p_page: Number(page),
+          p_expected: selected.current_page,
+        },
+      );
+      if (error || updated?.current_page !== Number(page))
+        throw Error("Save failed");
       if (
         Number(page) === selected.total_pages &&
         selected.current_page !== selected.total_pages
       ) {
         setEditRating(false);
-        setRatingBook(selected);
+        setRatingBook({ ...selected, ...updated });
         setHearts(0);
         setDifficulty("");
         setCelebrate(true);
@@ -804,6 +848,7 @@ export default function Books() {
       }
       setSavePrompt(false);
       setMode("home");
+      if (scope) shelf.invalidate(scope);
       await load();
     } catch {
       setError(
@@ -825,13 +870,15 @@ export default function Books() {
         .from("reading_books")
         .delete()
         .eq("id", selected.id)
+        .eq("revision", selected.revision)
         .is("completed_at", null)
         .select("id");
       if (error || !data?.length) throw Error("Delete failed");
-      if (selected.cover_path)
-        await sb.storage.from("book-covers").remove([selected.cover_path]);
+      if (scope) forgetPhotos(scope);
+      setSelected(null);
       setConfirmDelete(false);
       setMode("home");
+      if (scope) shelf.invalidate(scope);
       await load();
     } catch {
       setError(tr("Could not delete this book.", "تعذر حذف الكتاب."));
@@ -851,28 +898,26 @@ export default function Books() {
     setBusy(true);
     try {
       const sb = supabase();
-      const { data, error } = await sb
-        .from("reading_books")
-        .select("metadata")
-        .eq("id", ratingBook.id)
-        .single();
-      if (error) throw error;
-      const { error: err } = await sb
+      const { data, error: err } = await sb
         .from("reading_books")
         .update({
           metadata: {
-            ...data.metadata,
+            ...ratingBook.metadata,
             enjoyment: hearts || undefined,
             difficulty: difficulty || undefined,
           },
         })
         .eq("id", ratingBook.id)
-        .not("completed_at", "is", null);
-      if (err) throw err;
+        .eq("revision", ratingBook.revision)
+        .not("completed_at", "is", null)
+        .select("id")
+        .single();
+      if (err || !data) throw Error("Rating changed");
       setCelebrate(false);
       setRatingBook(null);
       setEditRating(false);
       setMode("home");
+      if (scope) shelf.invalidate(scope);
       await load();
       if (!editRating) {
         setSpark(ratingBook.id);
@@ -966,16 +1011,22 @@ export default function Books() {
         <input
           ref={frontInput}
           type="file"
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp"
           className="hidden"
           onChange={async (e) => {
             const f = e.target.files?.[0];
             e.target.value = "";
             if (f) {
+              const seq = ++scanId.current;
+              setScanning(true);
               try {
-                setPhoto(await compress(f));
+                const result = await compress(f);
+                if (seq === scanId.current) setPhoto(result);
               } catch {
-                setError(tr("Could not read photo.", "تعذر قراءة الصورة."));
+                if (seq === scanId.current)
+                  setError(tr("Could not read photo.", "تعذر قراءة الصورة."));
+              } finally {
+                if (seq === scanId.current) setScanning(false);
               }
             }
           }}
@@ -1116,7 +1167,7 @@ export default function Books() {
                             }
                             transition={{ duration: 0.5 }}
                           >
-                            <Cover b={b} deferred={deferred} />
+                            <Cover renew={renew} b={b} deferred={deferred} />
                             <span
                               role="img"
                               aria-label={tr("Completed", "مكتمل")}
@@ -1237,7 +1288,7 @@ export default function Books() {
                         className="flex min-w-0 items-center gap-3 rounded-3xl bg-white p-3 text-start shadow-sm"
                       >
                         <div className="w-20 shrink-0">
-                          <Cover b={b} deferred={deferred} />
+                          <Cover renew={renew} b={b} deferred={deferred} />
                         </div>
                         <div className="min-w-0 flex-1">
                           <h3 className="line-clamp-2 font-display text-xl font-extrabold">
@@ -1293,7 +1344,7 @@ export default function Books() {
               onClick={() => frontInput.current?.click()}
               className="relative grid min-h-40 place-items-center rounded-2xl bg-green-soft p-3 font-bold text-green"
             >
-              {preview || editBook?.cover || (match && !missingCover) ? (
+              {preview || editBook?.cover ? (
                 <>
                   <CoverImage
                     key={
@@ -1302,13 +1353,7 @@ export default function Books() {
                       String(match?.coverId) +
                       String(match?.googleId)
                     }
-                    isbn={
-                      preview || editBook?.cover ? null : match ? isbn : null
-                    }
-                    metadata={preview || editBook?.cover ? null : match}
                     fallback={preview || editBook?.cover || undefined}
-                    onMissing={() => setMissingCover(true)}
-                    onFound={() => setMissingCover(false)}
                     title={title || "Book cover"}
                     cls="max-h-44 rounded-lg"
                   />
@@ -1586,7 +1631,7 @@ export default function Books() {
                             )}
                         </div>
                       ) : (
-                        <Cover b={selected} />
+                        <Cover renew={renew} b={selected} />
                       )}
                     </motion.div>
                     <span className="mt-1 block text-xs text-ink-2">↻</span>

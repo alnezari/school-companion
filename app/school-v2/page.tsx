@@ -76,6 +76,8 @@ export default function SchoolV2() {
     [uid, setUid] = useState(""),
     [error, setError] = useState("");
   const revision = useRef(0);
+  const versions = useRef<Record<string, string>>({});
+  const reconcile = useRef(false);
   const load = useCallback(
     async (silent = false) => {
       const id = ++revision.current;
@@ -94,6 +96,7 @@ export default function SchoolV2() {
         if (data.userId !== scope.user)
           throw Error("Could not load school data.");
         const keys: string[] = data.completed;
+        versions.current = data.versions;
         setStart(data.start);
         setHasEarlier(data.earlier);
         setUid(data.userId);
@@ -105,7 +108,7 @@ export default function SchoolV2() {
         );
         setLoadedOffset(offset);
       } catch (e) {
-        if (revision.current === id && !silent)
+        if (revision.current === id)
           setError(
             e instanceof Error ? e.message : "Could not load school data.",
           );
@@ -127,8 +130,15 @@ export default function SchoolV2() {
     const refresh = () => {
       if (!document.hidden && !pendingRef.current.size) void load(true);
     };
+    const resume = (event: PageTransitionEvent) => {
+      if (event.persisted) refresh();
+    };
     document.addEventListener("visibilitychange", refresh);
-    return () => document.removeEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", resume);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", resume);
+    };
   }, [load, ready]);
   useEffect(() => {
     const restore = () => {
@@ -170,36 +180,63 @@ export default function SchoolV2() {
       setNote((old) => (old?.id === "review" ? null : old));
     }
   }, [adminReady, parent, offset, subject, updateView]);
-  async function save(key: string, value: boolean, session = false) {
-    const dbKey = session ? "session:" + key : key;
-    if (!uid || pendingRef.current.has(dbKey)) return false;
+  async function save(keys: string[], value: boolean, resetSession = false) {
+    if (!uid || !scope || offset !== 0 || !keys.length) return false;
+    const all = resetSession ? [...keys, "session:" + sessionKey] : keys;
+    if (all.some((k) => pendingRef.current.has(k))) return false;
     revision.current++;
-    pendingRef.current.add(dbKey);
+    currentWeek.invalidate(scope);
+    for (const key of all) pendingRef.current.add(key);
     setPending([...pendingRef.current]);
     setError("");
-    const setter = session ? setSessions : setChecked;
-    const apply = (v: boolean) =>
-      setter((old) =>
-        v ? [...new Set([...old, key])] : old.filter((x) => x !== key),
+    const update = (enabled: boolean) => {
+      const apply = (old: string[], changed: string[]) =>
+        enabled
+          ? [...new Set([...old, ...changed])]
+          : old.filter((k) => !changed.includes(k));
+      setChecked((old) =>
+        apply(
+          old,
+          all.filter((k) => !k.startsWith("session:")),
+        ),
       );
-    apply(value);
+      setSessions((old) =>
+        apply(
+          old,
+          all.filter((k) => k.startsWith("session:")).map((k) => k.slice(8)),
+        ),
+      );
+    };
+    update(value);
     try {
-      const { error: e } = await supabase().from("school_v2_progress").upsert({
-        user_id: uid,
-        item_key: dbKey,
-        completed: value,
-        updated_at: new Date().toISOString(),
-      });
-      if (e) throw e;
+      const { data, error: problem } = await supabase().rpc(
+        "save_school_progress",
+        {
+          p_user: uid,
+          p_changes: all.map((key) => ({
+            key,
+            value,
+            expected: versions.current[key] ?? null,
+          })),
+        },
+      );
+      if (problem || !all.every((k) => typeof data?.[k] === "string"))
+        throw Error("Progress conflict");
+      Object.assign(versions.current, data);
       return true;
     } catch {
-      apply(!value);
-      setError("Progress could not be saved. Please try again.");
+      update(!value);
+      reconcile.current = true;
+      setError("Progress could not be confirmed. Please check and try again.");
       return false;
     } finally {
-      if (scope) currentWeek.invalidate(scope);
-      pendingRef.current.delete(dbKey);
+      currentWeek.invalidate(scope);
+      for (const key of all) pendingRef.current.delete(key);
       setPending([...pendingRef.current]);
+      if (reconcile.current && !pendingRef.current.size) {
+        reconcile.current = false;
+        void load(true);
+      }
     }
   }
   useEffect(() => {
@@ -306,7 +343,7 @@ export default function SchoolV2() {
       back();
       return;
     }
-    if (await save(sessionKey, true, true)) {
+    if (await save(["session:" + sessionKey], true)) {
       const weekly = subjects.every(
         (s, i) =>
           !isCoreSubject(s[0]) ||
@@ -323,9 +360,7 @@ export default function SchoolV2() {
     const key = keyFor(section, id),
       value = !checked.includes(key);
     if (pendingRef.current.has(key)) return;
-    const ok = await save(key, value);
-    if (ok && !value && sessions.includes(sessionKey))
-      await save(sessionKey, false, true);
+    await save([key], value, !value && sessions.includes(sessionKey));
   }
   async function checkAll(section: string) {
     if (!parent || offset !== 0 || !uid || pendingRef.current.size) return;
@@ -335,48 +370,7 @@ export default function SchoolV2() {
     const value = !groupKeys.every((k) => checked.includes(k));
     const changed = groupKeys.filter((k) => checked.includes(k) !== value);
     const resetSession = !value && sessions.includes(sessionKey);
-    const dbKeys = resetSession
-      ? [...changed, "session:" + sessionKey]
-      : changed;
-    revision.current++;
-    dbKeys.forEach((k) => {
-      pendingRef.current.add(k);
-    });
-    setPending([...pendingRef.current]);
-    setError("");
-    try {
-      const updated_at = new Date().toISOString();
-      const rows = changed.map((k) => ({
-        user_id: uid,
-        item_key: k,
-        completed: value,
-        updated_at,
-      }));
-      if (resetSession)
-        rows.push({
-          user_id: uid,
-          item_key: "session:" + sessionKey,
-          completed: false,
-          updated_at,
-        });
-      const { error: e } = await supabase()
-        .from("school_v2_progress")
-        .upsert(rows);
-      if (e) throw e;
-      setChecked((old) =>
-        value
-          ? [...new Set([...old, ...changed])]
-          : old.filter((k) => !groupKeys.includes(k)),
-      );
-      if (resetSession)
-        setSessions((old) => old.filter((k) => k !== sessionKey));
-    } catch {
-      setError("Progress could not be saved. Please try again.");
-    } finally {
-      if (scope) currentWeek.invalidate(scope);
-      dbKeys.forEach((k) => pendingRef.current.delete(k));
-      setPending([...pendingRef.current]);
-    }
+    await save(changed, value, resetSession);
   }
   const meaningfulComments = (p: Plan) =>
     p.comments.filter(
@@ -410,7 +404,7 @@ export default function SchoolV2() {
         <button
           aria-label="Previous week"
           className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-white/60 disabled:opacity-25"
-          disabled={!ready || !hasEarlier}
+          disabled={!ready || !hasEarlier || pending.length > 0}
           onClick={() => updateView(subject, offset - 1, true)}
         >
           <SchoolIcon name="back" cls="h-4 w-4" />

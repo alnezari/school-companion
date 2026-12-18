@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 assert.equal(process.versions.node.split(".")[0], "24");
 const files = readdirSync(".", { recursive: false }).filter(
@@ -18,6 +19,18 @@ function scan(path) {
 	)
 		throw Error("Possible private material in " + path);
 }
+
+if (readdirSync(".").includes(".git")) {
+	const tracked = execFileSync("git", ["ls-files", "-z"], {
+		encoding: "utf8",
+	}).split("\0");
+	assert(
+		!tracked.some(
+			(path) => /(^|\/)\.env($|\.)/.test(path) && path !== ".env.example",
+		),
+		"Do not commit local environments",
+	);
+}
 for (const f of files) scan(f);
 for (const f of [
 	"platform.test.ts",
@@ -27,6 +40,8 @@ for (const f of [
 	"database.mjs",
 	"budget.mjs",
 	"profile.mjs",
+	"book-flow.mjs",
+	"runtime.sql",
 ]) {
 	assert(readFileSync("tests/" + f, "utf8").trim(), f);
 }

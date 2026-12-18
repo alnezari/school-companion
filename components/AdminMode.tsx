@@ -1,9 +1,11 @@
 "use client";
 import {
+  Fragment,
   createContext,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -26,6 +28,17 @@ function savedUser() {
     .find((s) => s.startsWith(ADMIN_COOKIE + "="))
     ?.split("=")[1];
 }
+function verifiedDevice(id: string) {
+  try {
+    return (
+      !!id &&
+      savedUser() === id &&
+      !!localStorage.getItem("taym.admin-pin.v1." + id)
+    );
+  } catch {
+    return false;
+  }
+}
 function remember(id: string) {
   document.cookie =
     ADMIN_COOKIE +
@@ -40,6 +53,8 @@ function remember(id: string) {
 }
 export function AdminMode({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<string | null>(null);
+  const active = useRef("");
+  const [generation, setGeneration] = useState(0);
   const scope = useMemo(() => (user ? { user } : null), [user]);
   const [unlocked, setUnlocked] = useState(false);
   const [prompt, setPrompt] = useState(false);
@@ -60,15 +75,20 @@ export function AdminMode({ children }: { children: ReactNode }) {
         (savedUser() && savedUser() !== id)
       )
         remember("");
+      if (active.current && active.current !== id) {
+        setPrompt(false);
+        setGeneration((n) => n + 1);
+      }
+      active.current = id;
       setUser(id);
-      setUnlocked(!!id && savedUser() === id);
+      setUnlocked(verifiedDevice(id));
       if (!id || event === "USER_UPDATED") setPrompt(false);
     });
     return () => subscription.unsubscribe();
   }, []);
   useEffect(() => {
     const sync = () => {
-      const open = !!user && savedUser() === user;
+      const open = !!user && verifiedDevice(user);
       setUnlocked(open);
       if (open) setPrompt(false);
     };
@@ -91,7 +111,7 @@ export function AdminMode({ children }: { children: ReactNode }) {
   }
   return (
     <Mode.Provider value={{ scope, unlocked, ready: user !== null, toggle }}>
-      {children}
+      <Fragment key={generation}>{children}</Fragment>
       {prompt && user && (
         <AdminPin
           key={user}
