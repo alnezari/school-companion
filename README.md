@@ -4,7 +4,7 @@ One family, one Next.js deployment on Vercel, one Supabase project. Node 24 and 
 
 | Area | Entry point | Data boundary |
 | --- | --- | --- |
-| Shared | / and /login | Supabase Auth, family_members and a single readable child_name preference |
+| Shared | / and /login | Supabase Auth, family_members and the launcher's display constant |
 | School | /school-v2 | Read-only plans and items, per-user progress, school_snapshot for one consistent week |
 | Library | /books | Shared reading_books, private book-covers, record_reading_page for conditional page updates |
 | Quest | /quest | Local catalog and art, family-checked /api/quest, service-only quest_progress |
@@ -15,19 +15,21 @@ Public signup is off. In Supabase Auth keep email login and magic links enabled 
 
 ## Opening an app
 
-The launcher prepares the current School snapshot and Library shelf after a short idle period, or on selection. A signed-in session can reuse a read for 15 seconds. Writes invalidate or refresh it, and returning from the background refreshes the open week or shelf. Pull-to-refresh starts a new session cache. Keep history, personal photos and Quest progress out of persistent caches.
+The launcher starts the chosen module read on primary pointer down or keyboard activation. The greeting uses the existing product label. The historical child_name entry remains for rollback. A signed-in session can reuse a read for 15 seconds. Writes invalidate or refresh it, and returning from the background refreshes the open week or shelf. Pull-to-refresh starts a new session cache. Keep history, personal photos and Quest progress out of persistent caches.
 
-Library renders rows before photo signing finishes. Signed links are reused in memory for up to 50 minutes within their one-hour lifetime while paths are unchanged. Only the first shelf pages warm public catalog art. Other pages load at lower priority. Unlocked Quest draws from its bundled catalog independently of the progress request.
+Library renders rows before photo signing finishes. Signed links are reused in memory for up to 50 minutes within their one-hour lifetime while paths are unchanged. Only private photos render. External metadata searches run on explicit lookup. Missing photos show the existing book symbol. Unlocked Quest draws from its bundled catalog independently of the progress request.
 
 ## Local work and release gates
 
-Use the Node version in .nvmrc on Linux x64, with npm and the optional native packages enabled. Run `npm ci --ignore-scripts`, then `npm run verify` (also `npm run check`). For edits use `npm run quick`. The full command scans source, lints, typechecks, runs unit tests and npm audit, boots PostgreSQL in memory twice including an upgrade, builds a production fixture in a temporary directory, checks gzip budgets and runs touch journeys against local synthetic APIs. Ports 3210 and 4321 must be free. Network access is needed for npm and build-time fonts. No secrets or database setup needed. The two dev-only packages provide disposable PostgreSQL with pgcrypto and Linux Chromium. Replace either only with equivalent CI coverage. Set CHROME_PATH for a compatible installed browser. Use `PROFILE=45 npm run verify` for navigation timings.
+Use the Node version in .nvmrc on Linux x64, with npm and the optional native packages enabled. Run `npm ci --ignore-scripts`, then `npm run verify` (also `npm run check`). For edits use `npm run quick`. The full command scans source, lints, typechecks, runs unit tests and npm audit, boots PostgreSQL in memory twice including an upgrade, builds a production fixture in a temporary directory, checks gzip budgets and runs touch journeys against local synthetic APIs. Ports 3210 and 4321 must be free. Network access is needed for npm. Font files ship with the pinned Fontsource packages. No secrets or database setup needed. PGlite and the Chromium dev package provide disposable PostgreSQL with pgcrypto and Linux Chromium. Replace either only with equivalent CI coverage. Set CHROME_PATH for a compatible installed browser. Use `PROFILE=45 npm run verify` for navigation timings.
+
+GitHub Actions also installs the pinned Playwright WebKit build on pull requests and main. To reproduce on Ubuntu run `node node_modules/playwright-core/cli.js install --with-deps webkit` then `TEST_WEBKIT=1 npm run verify`. A requested engine must succeed. See [measurements and operations](docs/runtime.md).
 
 The fixture never writes the release build. Vercel installs the lockfile, runs the same checks, then builds the actual app and rechecks budgets. A failed command must prevent that build from becoming live. The configuration is versioned, so an owner can still change it. Keep production variables out of previews. For development use `npm run dev` with disposable overrides from .env.example.
 
 ## Database and release
 
-On an empty Supabase project apply db/core.sql, db/010_reading_books.sql, db/011_school_v2.sql, db/quest.sql and db/platform.sql in order. Provision family membership explicitly for an existing Auth user. PIN is optional. Restrict access to the service role and use a bcrypt digest of the hex SHA-256 of the six digits, a colon and the first family UUID. Never put a real PIN into a migration. The existing project has its own applied history. Never replay the bootstrap there.
+On an empty Supabase project apply db/core.sql, db/010_reading_books.sql, db/011_school_v2.sql, db/quest.sql, db/platform.sql and db/runtime.sql in order. Provision family membership explicitly for an existing Auth user. PIN is optional. Restrict access to the service role and use a bcrypt digest of the hex SHA-256 of the six digits, a colon and the first family UUID. Never put a real PIN into a migration. The existing project has its own applied history. Never replay the bootstrap there.
 
 On a disposable fresh bootstrap run `psql -v ON_ERROR_STOP=1 -f tests/access.sql` with the database owner connection. It tests two synthetic identities, PIN lockout, protected reads and writes, and conflicting Library updates inside a rolled-back transaction.
 
