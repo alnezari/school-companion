@@ -9,9 +9,13 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
     "lint": "biome lint app components lib tests middleware.ts",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+    "check": "npm run verify",
+    "quick": "node tests/guard.mjs && npm run lint && npm run typecheck && npm test",
+    "verify": "npm run quick && npm audit && node tests/verify.mjs"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-sans-arabic": "5.3.1",
+    "@fontsource/nunito": "5.3.1",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.0",
     "@zxing/browser": "0.1.5",
@@ -22,6 +26,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
+    "@electric-sql/pglite": "0.6.3",
+    "@sparticuz/chromium": "158.0.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "22.20.8",
     "@types/react": "19.3.3",
@@ -38,5 +44,8 @@
   },
   "allowScripts": {
     "esbuild": false
+  },
+  "engines": {
+    "node": "24.x"
   }
 }

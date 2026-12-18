@@ -1,19 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Nunito, IBM_Plex_Sans_Arabic } from "next/font/google";
+import "@fontsource/nunito/600.css";
+import "@fontsource/nunito/700.css";
+import "@fontsource/nunito/800.css";
+import "@fontsource/ibm-plex-sans-arabic/400.css";
+import "@fontsource/ibm-plex-sans-arabic/500.css";
+import "@fontsource/ibm-plex-sans-arabic/600.css";
 import "./globals.css";
 import { AdminMode } from "@/components/AdminMode";
 import { MotionProvider } from "@/components/MotionProvider";
-
-const nunito = Nunito({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
-  variable: "--font-nunito",
-});
-const plex = IBM_Plex_Sans_Arabic({
-  subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-plex",
-});
 
 export const metadata: Metadata = {
   title: "Tomorrow First",
@@ -36,7 +30,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${nunito.variable} ${plex.variable} min-h-dvh`}>
+      <body className="min-h-dvh">
         <MotionProvider>
           <AdminMode>{children}</AdminMode>
         </MotionProvider>

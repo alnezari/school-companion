@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: var(--font-nunito), var(--font-plex), system-ui, sans-serif;
-  --font-body: var(--font-plex), system-ui, sans-serif;
+  --font-display: "Nunito", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans Arabic", system-ui, sans-serif;
   --color-paper: #F5F7FA;
   --color-ink: #182230;
   --color-ink-2: #4A5568;

@@ -1,0 +1,161 @@
+import assert from "node:assert/strict";
+// Encode a synthetic EAN-13 with check digit 7 for the actual photo decoder.
+function bars() {
+	const left = [
+		"0001101",
+		"0011001",
+		"0010011",
+		"0111101",
+		"0100011",
+		"0110001",
+		"0101111",
+		"0111011",
+		"0110111",
+		"0001011",
+	];
+	const right = left.map((s) =>
+		s.replace(/[01]/g, (c) => (c === "1" ? "0" : "1")),
+	);
+	const parity = "LGGLGL"; // leading 9
+	return (
+		"101" +
+		[..."780306"]
+			.map((n, i) =>
+				parity[i] === "L" ? left[n] : [...right[n]].reverse().join(""),
+			)
+			.join("") +
+		"01010" +
+		[..."406157"].map((n) => right[n]).join("") +
+		"101"
+	);
+}
+const store = new Map();
+const ids = [];
+let added;
+let active = false;
+export async function bookApi(req, res, path) {
+	if (!active) return false;
+	const object = path.split("book-covers/")[1];
+	const reply = (data, status = 200) => {
+		res.statusCode = status;
+		res.setHeader("Content-Type", "application/json");
+		res.end(JSON.stringify(data));
+		return true;
+	};
+	if (object?.startsWith("v1/")) {
+		if (req.method === "POST") {
+			const data = await new Response(req, {
+				headers: { "content-type": req.headers["content-type"] },
+			}).formData();
+			const file = [...data.values()].find((v) => typeof v !== "string");
+			assert.equal(file.type, "image/jpeg");
+			if (store.has(object)) return reply({ error: "Duplicate" }, 409);
+			store.set(object, Buffer.from(await file.arrayBuffer()));
+			return reply({ Key: object });
+		}
+		if (req.method === "GET" && store.has(object)) {
+			res.setHeader("Content-Type", "image/jpeg");
+			res.end(store.get(object));
+			return true;
+		}
+	}
+	if (path.endsWith("/sign/book-covers")) {
+		const { paths } = await new Response(req).json();
+		return reply(
+			paths.map((path) => ({
+				path,
+				signedURL: "/object/sign/book-covers/" + path,
+			})),
+		);
+	}
+	if (path !== "/rest/v1/reading_books") return false;
+	if (req.method === "POST") {
+		const row = await new Response(req).json();
+		ids.push(row.id);
+		if (ids.length === 1) return reply({ message: "fixture" }, 409);
+		added = {
+			...row,
+			revision: 0,
+			current_page: 0,
+			started_at: new Date().toISOString(),
+			completed_at: null,
+		};
+		return reply({}, 201);
+	}
+	if (req.method === "PATCH") {
+		assert(req.url.includes("revision=eq.0"));
+		added = { ...added, ...(await new Response(req).json()), revision: 1 };
+		return reply([{ id: added.id }]);
+	}
+	if (req.method === "DELETE") {
+		assert(req.url.includes("revision=eq.1"));
+		const id = added.id;
+		added = null;
+		return reply([{ id }]);
+	}
+	return reply(added ? [added] : []);
+}
+export async function bookFlow(page, button, visible) {
+	active = true;
+	const image = async (color) => {
+		const url = await page.evaluate(
+			({ bits, color }) => {
+				const canvas = document.createElement("canvas");
+				canvas.width = 520;
+				canvas.height = 280;
+				const ctx = canvas.getContext("2d");
+				ctx.fillStyle = "white";
+				ctx.fillRect(0, 0, 520, 280);
+				ctx.fillStyle = color;
+				[...bits].forEach((bit, i) => {
+					if (bit === "1") ctx.fillRect(70 + i * 4, 20, 4, 230);
+				});
+				return canvas.toDataURL();
+			},
+			{ bits: bars(), color },
+		);
+		return {
+			name: "test.png",
+			mimeType: "image/png",
+			buffer: Buffer.from(url.split(",")[1], "base64"),
+		};
+	};
+
+	await page.route("**/api/books/recognize", (route) => {
+		assert.equal(route.request().postDataJSON().isbn, "9780306406157");
+		return route.fulfill({
+			json: {
+				match: { title: "Sample", pages: 20, authors: [], subjects: [] },
+			},
+		});
+	});
+	await button("New Book").click();
+	const inputs = page.locator("input[type=file]");
+	await inputs.nth(1).setInputFiles(await image("black"));
+	await visible("Sample");
+	await inputs.first().setInputFiles(await image("navy"));
+	await visible("Change cover");
+	await button("Add the book").click();
+	await page.getByRole("alert").filter({ hasText: "Could not save" }).waitFor();
+	await button("Add the book").click();
+	await button("Done").click();
+	assert.equal(ids.length, 2);
+	assert.equal(ids[0], ids[1]);
+	assert.equal(store.size, 1);
+	await page.getByText("Sample", { exact: true }).first().click();
+	await button("Edit book").click();
+	await inputs.first().setInputFiles(await image("green"));
+	await button("Save changes").click();
+	await page.getByText("Sample", { exact: true }).first().click();
+	assert.equal(store.size, 2);
+	await button("Delete book").click();
+	await button("Delete").click();
+	await page
+		.getByText("Sample", { exact: true })
+		.first()
+		.waitFor({ state: "hidden" });
+	assert.equal(added, null);
+	console.log(
+		"PASS ISBN scan, photo verification, add retry, edit and removal",
+	);
+}

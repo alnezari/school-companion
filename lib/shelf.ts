@@ -1,10 +1,11 @@
 import type { Match } from "./book-recognition";
-import { coverUrls } from "./cover-urls";
+
 import { recentRead, type SessionScope } from "./launch";
 import { supabase } from "./supabase/client";
 
 export type Book = {
   id: string;
+  revision: number;
   title: string;
   cover_path: string;
   total_pages: number;
@@ -35,11 +36,14 @@ const photos = new WeakMap<
   }
 >();
 
+export function forgetPhotos(scope: SessionScope) {
+  photos.delete(scope);
+}
+
 export function photoLinks(scope: SessionScope, books: Book[]) {
-  const paths = books
-    .filter((b) => b.metadata?.frontPhoto && b.cover_path)
-    .map((b) => b.cover_path)
-    .sort();
+  const paths = [
+    ...new Set(books.filter((b) => b.cover_path).map((b) => b.cover_path)),
+  ].sort();
   const key = JSON.stringify(paths);
   const cached = photos.get(scope);
   if (cached && cached.paths === key && cached.until > Date.now())
@@ -77,26 +81,6 @@ export function firstShelves(books: Book[]) {
   return { done, active };
 }
 
-const warmed = new WeakSet<Book[]>();
-
 export async function prepareShelf(scope: SessionScope) {
-  const books = await shelf.read(scope);
-  if (warmed.has(books)) return;
-  warmed.add(books);
-  const { done, active } = firstShelves(books);
-  const visible = [...done.slice(0, 10), ...active.slice(0, 6)];
-  // Only existing public catalog IDs, never ISBN fallbacks or uploaded photos.
-  for (const b of visible) {
-    if (
-      b.lookup_status !== "matched" ||
-      b.metadata?.frontPhoto ||
-      !b.metadata?.coverId
-    )
-      continue;
-    const image = new Image();
-    image.fetchPriority = "low";
-    image.referrerPolicy = "no-referrer";
-    image.src = coverUrls(null, b.metadata)[0];
-  }
-  await photoLinks(scope, books);
+  await photoLinks(scope, await shelf.read(scope));
 }

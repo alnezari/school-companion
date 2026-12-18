@@ -67,3 +67,32 @@ test("each badge and requirement has a unique identity and all local art exists"
   for (const path of Object.values(fluentArt))
     assert(existsSync("public" + path));
 });
+
+test("refresh joins pending reads, a boundary or mutation starts a new generation", async () => {
+  let partition = "Saturday";
+  const reads = Array.from({ length: 3 }, () =>
+    Promise.withResolvers<number>(),
+  );
+  let i = 0;
+  const cache = recentRead(
+    () => reads[i++].promise,
+    15000,
+    () => partition,
+  );
+  const scope = { user: "one" };
+  const old = cache.read(scope);
+  assert.equal(cache.read(scope, true), old);
+  partition = "Sunday";
+  const next = cache.read(scope);
+  assert.notEqual(next, old);
+  cache.invalidate(scope);
+  const latest = cache.read(scope);
+  reads[2].resolve(3);
+  reads[1].resolve(2);
+  reads[0].reject(Error("obsolete"));
+  await assert.rejects(old);
+  assert.equal(await next, 2);
+  assert.equal(await latest, 3);
+  assert.equal(await cache.read(scope), 3);
+  assert.equal(i, 3);
+});

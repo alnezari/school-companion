@@ -1,3 +1,4 @@
+import { todayISO } from "./schedule";
 import { recentRead } from "./launch";
 import type { SchoolItem, SchoolPlan } from "./school-v2";
 import { supabase } from "./supabase/client";
@@ -9,6 +10,7 @@ type Week = {
   items: SchoolItem[];
   plans: SchoolPlan[];
   completed: string[];
+  versions: Record<string, string>;
 };
 
 export async function fetchWeek(offset: number): Promise<Week> {
@@ -21,10 +23,11 @@ export async function fetchWeek(offset: number): Promise<Week> {
     typeof data.start !== "string" ||
     !Array.isArray(data.plans) ||
     !Array.isArray(data.items) ||
-    !Array.isArray(data.completed)
+    !Array.isArray(data.completed) ||
+    !data.versions
   )
     throw Error("Could not load school data.");
   return data;
 }
 
-export const currentWeek = recentRead(() => fetchWeek(0));
+export const currentWeek = recentRead(() => fetchWeek(0), 15000, todayISO);
