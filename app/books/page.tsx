@@ -70,6 +70,14 @@ async function compress(file: File): Promise<Blob> {
     URL.revokeObjectURL(url);
   }
 }
+// Display the matched catalog image directly. Never send titles, ISBNs or
+// photo paths, including while a private photo is still being signed.
+function catalogCover(match?: Match | null) {
+  const id = match?.coverId;
+  if (!id || !Number.isSafeInteger(id) || id < 1 || match?.frontPhoto)
+    return undefined;
+  return `https://covers.openlibrary.org/b/id/${id}-L.jpg?default=false`;
+}
 function CoverImage({
   fallback,
   renew,
@@ -138,13 +146,18 @@ function Cover({
   deferred?: boolean;
   renew: (b: Book) => void;
 }) {
+  const src = b.cover_path
+    ? b.cover
+    : b.lookup_status === "matched"
+      ? catalogCover(b.metadata)
+      : undefined;
   return (
     <div className="relative aspect-[3/4] overflow-hidden rounded-e-xl rounded-s-sm bg-green-soft shadow-md">
       <CoverImage
-        key={b.id + String(b.metadata?.coverId) + (b.cover || "")}
+        key={b.id + (src || "")}
         deferred={deferred}
-        fallback={b.cover}
-        renew={() => renew(b)}
+        fallback={src}
+        renew={b.cover_path ? () => renew(b) : undefined}
         title={b.title}
         cls="h-full w-full object-contain"
       />
@@ -966,6 +979,8 @@ export default function Books() {
     },
     [busy, retrying, confirmDelete, modalReturn, page, selected],
   );
+  const formCover =
+    preview || (editBook?.cover_path ? editBook.cover : catalogCover(match));
   function moveBook(delta: number) {
     if (busy || retrying || confirmDelete || !selected) return;
     const b = group[index + delta];
@@ -1344,16 +1359,11 @@ export default function Books() {
               onClick={() => frontInput.current?.click()}
               className="relative grid min-h-40 place-items-center rounded-2xl bg-green-soft p-3 font-bold text-green"
             >
-              {preview || editBook?.cover ? (
+              {formCover ? (
                 <>
                   <CoverImage
-                    key={
-                      preview +
-                      isbn +
-                      String(match?.coverId) +
-                      String(match?.googleId)
-                    }
-                    fallback={preview || editBook?.cover || undefined}
+                    key={formCover}
+                    fallback={formCover}
                     title={title || "Book cover"}
                     cls="max-h-44 rounded-lg"
                   />
