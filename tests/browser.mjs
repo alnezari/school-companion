@@ -51,7 +51,8 @@ const history = [],
 		current_page: 2,
 		total_pages: 30,
 		completed_at: null,
-		metadata: { frontPhoto: true },
+		metadata: { frontPhoto: true, coverId: 77 },
+		lookup_status: "matched",
 		cover_path: "fixture.jpg",
 		started_at: new Date().toISOString(),
 	};
@@ -187,9 +188,16 @@ const api = createServer(async (req, res) => {
 						{
 							...book,
 							id: "2",
-							title: "No photo",
+							title: "Catalog book",
 							lookup_status: "matched",
 							metadata: { coverId: 25, googleId: "sample" },
+							cover_path: "",
+						},
+						{
+							...book,
+							id: "3",
+							title: "Unavailable cover",
+							metadata: { coverId: 26 },
 							cover_path: "",
 						},
 					];
@@ -236,13 +244,46 @@ page.on("request", (req) => {
 	)
 		questAssets.push(path);
 });
+const catalogRequests = [];
 const external = [];
 await context.route(/^https:/, (route) => {
-	external.push(new URL(route.request().url()).hostname);
+	const req = route.request();
+	if (
+		page.url() === url + "/books" &&
+		req.resourceType() === "image" &&
+		!req.headers().referer &&
+		/^https:\/\/covers\.openlibrary\.org\/b\/id\/2[56]-L\.jpg\?default=false$/.test(
+			req.url(),
+		)
+	) {
+		const found = req.url().includes("/25-");
+		catalogRequests.push(found ? 25 : 26);
+		if (!found) return route.abort();
+		return route.fulfill({
+			contentType: "image/svg+xml",
+			body: '<svg xmlns="http://www.w3.org/2000/svg" width="35" height="50"/>',
+		});
+	}
+	external.push(new URL(req.url()).hostname);
 	return route.abort();
 });
 await context.addInitScript(() => {
 	window.greetings = [];
+	// Reproduce focus arriving after session restoration but before React renders.
+	if (location.pathname === "/books") {
+		const read = Storage.prototype.getItem;
+		Storage.prototype.getItem = function (key) {
+			const value = read.call(this, key);
+			if (value && String(key).startsWith("taym.admin-pin.v1.")) {
+				Storage.prototype.getItem = read;
+				queueMicrotask(() => {
+					window.dispatchEvent(new Event("focus"));
+					window.testRestoreFocus = true;
+				});
+			}
+			return value;
+		};
+	}
 	new MutationObserver(() => {
 		const text = document.querySelector("h1")?.textContent;
 		if (text?.includes("👋") && window.greetings.at(-1) !== text)
@@ -410,7 +451,9 @@ try {
 		await check.waitFor();
 		assert.equal(await check.getAttribute("aria-checked"), "true");
 		console.log("PASS week history, offline lock, progress reload");
+		assert.deepEqual(catalogRequests, []);
 		await page.goto(url + "/books");
+		await page.waitForFunction(() => window.testRestoreFocus);
 		await button("Lock parent access").waitFor();
 		await visible("Fixture Book");
 		assert.equal(
@@ -420,6 +463,16 @@ try {
 		const signs = () =>
 			history.filter(([path]) => path === "/storage/v1/object/sign/book-covers")
 				.length;
+		await page.waitForFunction(() =>
+			Array.from(document.images).some(
+				(i) => i.alt === "Catalog book" && i.naturalWidth === 35,
+			),
+		);
+		await visible("Unavailable cover");
+		await page
+			.getByRole("img", { name: "Unavailable cover" })
+			.waitFor({ state: "hidden" });
+		assert.deepEqual([...catalogRequests].sort(), [25, 26]);
 		signing.resolve();
 		await page.waitForFunction(() =>
 			Array.from(document.images).some((i) => i.naturalWidth === 10),

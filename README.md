@@ -17,7 +17,7 @@ Public signup is off. In Supabase Auth keep email login and magic links enabled 
 
 The launcher starts the chosen module read on primary pointer down or keyboard activation. The greeting uses the existing product label. The historical child_name entry remains for rollback. A signed-in session can reuse a read for 15 seconds. Writes invalidate or refresh it, and returning from the background refreshes the open week or shelf. Pull-to-refresh starts a new session cache. Keep history, personal photos and Quest progress out of persistent caches.
 
-Library renders rows before photo signing finishes. Signed links are reused in memory for up to 50 minutes within their one-hour lifetime while paths are unchanged. Only private photos render. External metadata searches run on explicit lookup. Missing photos show the existing book symbol. Unlocked Quest draws from its bundled catalog independently of the progress request.
+Library renders rows before photo signing finishes. Signed links are reused in memory for up to 50 minutes within their one-hour lifetime while paths are unchanged. Private photos always take priority. For matched books without an upload, Library displays the Open Library image by numeric cover ID with no referrer. Home never fetches covers. Metadata searches run on explicit lookup. Unavailable images show the existing book symbol. Unlocked Quest draws from its bundled catalog independently of the progress request.
 
 ## Local work and release gates
 

@@ -92,7 +92,8 @@ export function AdminMode({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     const sync = () => {
-      const open = !!user && verifiedDevice(user);
+      // Focus can arrive after the auth callback but before the next render.
+      const open = verifiedDevice(active.current);
       setUnlocked(open);
       if (open) setPrompt(false);
     };
@@ -114,7 +115,7 @@ export function AdminMode({ children }: { children: ReactNode }) {
       window.removeEventListener("pageshow", sync);
       window.removeEventListener("focus", sync);
     };
-  }, [user]);
+  }, []);
   function toggle() {
     if (unlocked) {
       remember("");
