@@ -2,6 +2,12 @@
 
 Keep one Next.js app. The launcher, login, authentication, motion and AdminMode are shared. Keep school, books and Quest independent. Each owns its data and user flows. Preserve the visual design, English and Arabic text, reduced motion and tablet behavior.
 
+## UI UX Pro Max
+
+* For every task, check whether users will see or feel a change, including navigation, feedback, loading, errors and motion. Skip the lookup if there is no user-facing impact.
+* Before implementing a user-facing change, inspect the existing flow and run a focused lookup from the repo root, e.g. `python3 tools/ux.py ux "touch target spacing"`. Use generic terms only. The helper uses Python 3.12+ and npm's cache or registry. If unavailable, report the gap and review the same issue manually.
+* Treat results as advice. Preserve approved patterns and reuse shared components. A suggestion never authorizes a redesign, dependency or external asset. Check the affected flow with synthetic data on touch screens, in English and Arabic (RTL) and with reduced motion. In the PR, briefly explain which advice you used or declined and why.
+
 ## Definition of done
 
 * Read README.md and the affected module before editing. Reproduce each defect with a synthetic regression test. Check intermediate frames, delayed or failed requests and a second session when relevant. Preserve optimistic feedback and confirmed persistence.
