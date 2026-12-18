@@ -47,6 +47,53 @@ for (const upgrade of [false, true]) {
 				).rows[0].n,
 				1,
 			);
+		await db.exec("begin;" + sql("db/runtime.sql") + "\ncommit;");
+		await db.exec(sql("tests/runtime.sql"));
+		const drift = (await db.query(sql("db/check.sql"))).rows[0];
+		assert.deepEqual(drift, {
+			unprotected: 0,
+			expected_indexes: 3,
+			private_bucket: 1,
+			family_policy: 1,
+			quest_exposed: false,
+			public_snapshot: false,
+			client_login_check: false,
+			public_progress: false,
+			revision_trigger: 1,
+		});
+		const path = "v1/" + "a".repeat(64) + ".jpg";
+		await db.exec("begin");
+		const {
+			rows: [{ id }],
+		} = await db.query(
+			`insert into reading_books(title,cover_path,total_pages,current_page,metadata) values('Cover sample','',20,4,'{"frontPhoto":false,"enjoyment":5}') returning id`,
+		);
+		const repair = async (revision, undo) =>
+			Number(
+				(
+					await db.query(sql("db/cover-repair.sql").replace("'[]'", "$1"), [
+						JSON.stringify([{ id, path, revision, undo }]),
+					])
+				).rows[0].changed,
+			);
+		assert.equal(await repair(0, false), 0);
+		await db.query(
+			"insert into storage.objects(bucket_id,name) values('book-covers',$1)",
+			[path],
+		);
+		assert.equal(await repair(0, false), 1);
+		assert.equal(await repair(0, false), 0);
+		assert.equal(await repair(1, true), 1);
+		assert.equal(
+			(
+				await db.query(
+					"select count(*)::int n from reading_books where id=$1 and current_page=4 and cover_path='' and metadata='{\"frontPhoto\":false,\"enjoyment\":5}'",
+					[id],
+				)
+			).rows[0].n,
+			1,
+		);
+		await db.exec("rollback");
 		await db.exec(sql("tests/access.sql"));
 		console.log(
 			"PASS",
