@@ -269,6 +269,21 @@ await context.route(/^https:/, (route) => {
 });
 await context.addInitScript(() => {
 	window.greetings = [];
+	// Reproduce focus arriving after session restoration but before React renders.
+	if (location.pathname === "/books") {
+		const read = Storage.prototype.getItem;
+		Storage.prototype.getItem = function (key) {
+			const value = read.call(this, key);
+			if (value && String(key).startsWith("taym.admin-pin.v1.")) {
+				Storage.prototype.getItem = read;
+				queueMicrotask(() => {
+					window.dispatchEvent(new Event("focus"));
+					window.testRestoreFocus = true;
+				});
+			}
+			return value;
+		};
+	}
 	new MutationObserver(() => {
 		const text = document.querySelector("h1")?.textContent;
 		if (text?.includes("👋") && window.greetings.at(-1) !== text)
@@ -438,6 +453,7 @@ try {
 		console.log("PASS week history, offline lock, progress reload");
 		assert.deepEqual(catalogRequests, []);
 		await page.goto(url + "/books");
+		await page.waitForFunction(() => window.testRestoreFocus);
 		await button("Lock parent access").waitFor();
 		await visible("Fixture Book");
 		assert.equal(
