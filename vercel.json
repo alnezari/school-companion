@@ -1,0 +1,4 @@
+{
+  "installCommand": "npm ci --include=dev --ignore-scripts",
+  "buildCommand": "npm run verify && npm run build && node tests/budget.mjs"
+}

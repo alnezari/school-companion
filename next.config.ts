@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
+  // Keep previews disconnected unless an isolated backend is provisioned.
+  ...(process.env.VERCEL_ENV === "preview"
+    ? { env: { NEXT_PUBLIC_SUPABASE_URL: "https://preview.invalid", NEXT_PUBLIC_SUPABASE_KEY: "disabled" } }
+    : {}),
   poweredByHeader: false,
   async headers() {
     return [

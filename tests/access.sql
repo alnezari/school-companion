@@ -7,6 +7,9 @@ insert into public.family_members(user_id) values ('00000000-0000-4000-8000-0000
 insert into public.settings(key,value) values
  ('child_name','Fixture'), ('login_pin_hash',extensions.crypt(repeat('a',64),extensions.gen_salt('bf',6)));
 
+do $$ begin
+ if not exists(select from storage.buckets where id='book-covers' and not public and file_size_limit=2097152 and allowed_mime_types=array['image/jpeg']) then raise exception 'Unsafe cover bucket'; end if;
+end $$;
 set local role service_role;
 do $$
 begin
@@ -33,6 +36,12 @@ begin
  then raise exception 'Privileged API exposed'; end if;
  insert into public.school_v2_progress(user_id,item_key,completed) values (auth.uid(),'fixture',true);
  insert into public.reading_books(title,cover_path,total_pages) values ('Fixture','fixture.jpg',10) returning id into book;
+ insert into storage.objects(bucket_id,name) values('book-covers','fixture.jpg');
+ if not exists(select from storage.objects where name='fixture.jpg') then raise exception 'Storage unavailable'; end if;
+ begin
+  insert into storage.objects(bucket_id,name) values('other','fixture.jpg');
+  raise exception 'Wrong bucket write allowed';
+ exception when insufficient_privilege then null; end;
  perform public.record_reading_page(book,5,0);
  begin
   perform public.record_reading_page(book,6,0);
@@ -48,6 +57,11 @@ end $$;
 set local request.jwt.claim.sub = '00000000-0000-4000-8000-000000000002';
 do $$
 begin
+ if exists(select from storage.objects) then raise exception 'Private objects visible'; end if;
+ begin
+  insert into storage.objects(bucket_id,name) values('book-covers','other.jpg');
+  raise exception 'Nonmember uploaded';
+ exception when insufficient_privilege then null; end;
  if public.school_snapshot() is not null or exists (select from public.reading_books)
     or exists (select from public.settings) or exists (select from public.school_v2_progress)
     or exists (select from public.family_members)

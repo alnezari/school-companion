@@ -19,20 +19,11 @@ The launcher prepares the current School snapshot and Library shelf after a shor
 
 Library renders rows before photo signing finishes. Signed links are reused in memory for up to 50 minutes within their one-hour lifetime while paths are unchanged. Only the first shelf pages warm public catalog art. Other pages load at lower priority. Unlocked Quest draws from its bundled catalog independently of the progress request.
 
-## Local work
+## Local work and release gates
 
-Use npm ci and npm run dev. The service role key stays on the server. Public connection overrides and required variables are listed in .env.example. Point local testing at disposable data. Production credentials must never enter previews. Run npm run check and npm audit before a release.
+Use the Node version in .nvmrc on Linux x64, with npm and the optional native packages enabled. Run `npm ci --ignore-scripts`, then `npm run verify` (also `npm run check`). For edits use `npm run quick`. The full command scans source, lints, typechecks, runs unit tests and npm audit, boots PostgreSQL in memory twice including an upgrade, builds a production fixture in a temporary directory, checks gzip budgets and runs touch journeys against local synthetic APIs. Ports 3210 and 4321 must be free. Network access is needed for npm and build-time fonts. No secrets or database setup needed. The two dev-only packages provide disposable PostgreSQL with pgcrypto and Linux Chromium. Replace either only with equivalent CI coverage. Set CHROME_PATH for a compatible installed browser. Use `PROFILE=45 npm run verify` for navigation timings.
 
-The isolated browser test uses a local HTTP fixture. With Chromium installed, run the following from the repository in a disposable checkout. Rebuild without test variables before using the checkout normally.
-
-```sh
-export NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:4321 NEXT_PUBLIC_SUPABASE_KEY=public-test
-export SUPABASE_SERVICE_ROLE_KEY=server-test
-npm run build
-npm start -- -H 127.0.0.1 -p 3210
-```
-
-In another terminal run `CHROME_PATH=/path/to/chromium node tests/browser.mjs`. This tests the production bundle and real route handlers against synthetic data. It cannot validate hosted credentials.
+The fixture never writes the release build. Vercel installs the lockfile, runs the same checks, then builds the actual app and rechecks budgets. A failed command must prevent that build from becoming live. The configuration is versioned, so an owner can still change it. Keep production variables out of previews. For development use `npm run dev` with disposable overrides from .env.example.
 
 ## Database and release
 
