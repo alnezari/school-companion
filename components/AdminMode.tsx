@@ -33,6 +33,7 @@ function verifiedDevice(id: string) {
     return (
       !!id &&
       savedUser() === id &&
+      !localStorage.getItem(ADMIN_COOKIE)?.startsWith("locked:") &&
       !!localStorage.getItem("taym.admin-pin.v1." + id)
     );
   } catch {
@@ -48,7 +49,10 @@ function remember(id: string) {
     (id ? 31536000 : 0) +
     (location.protocol === "https:" ? "; Secure" : "");
   try {
-    localStorage.setItem(ADMIN_COOKIE, crypto.randomUUID());
+    localStorage.setItem(
+      ADMIN_COOKIE,
+      (id ? "open:" : "locked:") + crypto.randomUUID(),
+    );
   } catch {}
 }
 export function AdminMode({ children }: { children: ReactNode }) {
@@ -92,11 +96,21 @@ export function AdminMode({ children }: { children: ReactNode }) {
       setUnlocked(open);
       if (open) setPrompt(false);
     };
-    window.addEventListener("storage", sync);
+    const storage = (event: StorageEvent) => {
+      // A cookie update may reach another renderer after the storage event.
+      // An explicit lock is final. Never grant access from the signal alone.
+      if (event.key === ADMIN_COOKIE && event.newValue?.startsWith("locked:")) {
+        setUnlocked(false);
+        setPrompt(false);
+      } else sync();
+    };
+    window.addEventListener("storage", storage);
+    document.addEventListener("visibilitychange", sync);
     window.addEventListener("pageshow", sync);
     window.addEventListener("focus", sync);
     return () => {
-      window.removeEventListener("storage", sync);
+      window.removeEventListener("storage", storage);
+      document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("pageshow", sync);
       window.removeEventListener("focus", sync);
     };

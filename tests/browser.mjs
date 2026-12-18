@@ -471,8 +471,12 @@ try {
 		const other = await context.newPage();
 		await other.goto(url);
 		await other.getByRole("button", { name: "Lock parent access" }).click();
-		await other.close();
+		await other.getByRole("button", { name: "Unlock parent access" }).waitFor();
+		await page.bringToFront();
 		await visible("My Library");
+		await button("Unlock parent access").waitFor();
+		assert.equal(await page.getByText("Explore", { exact: true }).count(), 0);
+		await other.close();
 		await page.goBack();
 		await page.waitForTimeout(400);
 		assert.equal(await page.getByText("My Quest").count(), 0);
