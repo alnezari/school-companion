@@ -57,6 +57,7 @@ const history = [],
 		started_at: new Date().toISOString(),
 	};
 let quest = null;
+let failQuest = false;
 let failProgress = false;
 let failedPhoto = false;
 let signCount = 0;
@@ -245,6 +246,11 @@ const api = createServer(async (req, res) => {
 			data = book;
 			break;
 		case "/rest/v1/quest_progress":
+			if (failQuest) {
+				res.statusCode = 503;
+				data = { message: "test outage" };
+				break;
+			}
 			if (req.method !== "GET") {
 				quest = body;
 				data = body;
@@ -284,8 +290,19 @@ page.on("request", (req) => {
 });
 const catalogRequests = [];
 const external = [];
+let previews = 0;
 await context.route(/^https:/, (route) => {
 	const req = route.request();
+	if (
+		req.url() === "https://drive.google.com/file/d/example/preview" &&
+		req.resourceType() === "document"
+	) {
+		previews++;
+		return route.fulfill({
+			contentType: "text/html",
+			body: "<p>Plan fixture</p>",
+		});
+	}
 	if (
 		page.url() === url + "/books" &&
 		req.resourceType() === "image" &&
@@ -340,6 +357,11 @@ async function tabletLayout(label) {
 		);
 	});
 	await checkLayout(label);
+	const opts = await page
+		.locator(".pp-tools button")
+		.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect()));
+	assert.equal(opts.length, 2);
+	assert(opts[1].x - opts[0].right >= 12, "separate language and lock");
 	if (label === "Home") {
 		assert(
 			await page.evaluate(
@@ -559,8 +581,22 @@ try {
 		assert.equal(await page.locator(".pp-counts svg:visible").count(), 3);
 		await page.setViewportSize({ width: 820, height: 1180 });
 		await page.getByText("Mathematics", { exact: true }).click();
+		assert.equal(previews, 0);
+		const attachment = button("Week 17 plan (This week)");
+		await attachment.click();
+		await page
+			.frameLocator(".pp-plan iframe")
+			.getByText("Plan fixture")
+			.waitFor();
+		assert.equal(previews, 1);
+		await page.mouse.click(4, 4);
+		await page.locator(".pp-plan").waitFor({ state: "detached" });
+		await attachment.click();
+		await button("Close plan").click();
+		await attachment.waitFor();
 		await button("Previous week").click();
 		await visible("Week 16");
+		await page.locator(".pp-past").waitFor();
 		assert.equal(await bag.count(), 0);
 		await button("Next week").click();
 		await visible("Week 17");
@@ -604,7 +640,17 @@ try {
 		await page.reload();
 		await check.waitFor();
 		assert.equal(await check.getAttribute("aria-checked"), "true");
-		console.log("PASS week history, offline lock, progress reload");
+		await button("Complete").click();
+		await page.locator('[role="dialog"] .pp-pilot-star').waitFor();
+		await button("Done").click();
+		await page
+			.locator(".pp-subject[data-complete]")
+			.filter({ hasText: "Mathematics" })
+			.getByText("Done")
+			.waitFor();
+		console.log(
+			"PASS week history, offline lock, progress reload and celebration",
+		);
 		assert.deepEqual(catalogRequests, []);
 		await page.goto(url + "/books");
 		await page.waitForFunction(() => window.testRestoreFocus);
@@ -616,7 +662,12 @@ try {
 		assert.match(shelfTitles[1], /New Books/);
 		assert.match(shelfTitles[2], /Finished Books/);
 		await tabletLayout("Library");
-		assert.equal(await page.locator(".pp-read .pp-pilot-read").count(), 1);
+		const pilot = page.locator(".pp-reader .pp-pilot-read");
+		assert.equal(await pilot.count(), 1);
+		const pilotX = (await pilot.boundingBox()).x;
+		await page.setViewportSize({ width: 390, height: 844 });
+		assert.equal(await pilot.isVisible(), false);
+		await page.setViewportSize({ width: 820, height: 1180 });
 		await flip();
 		await visible("مكتبتي");
 		await checkLayout("Arabic Library");
@@ -643,6 +694,10 @@ try {
 				const dot = dots.getByRole("button", { name: "Page " + n + " of 2" });
 				await dot.tap();
 				await dot.and(page.locator('[aria-current="page"]')).waitFor();
+				assert(
+					Math.abs((await pilot.boundingBox()).x - pilotX) < 1,
+					"pilot remains seated",
+				);
 				await page.waitForFunction(
 					([el, target]) =>
 						Math.abs(Math.abs(el.scrollLeft) - target * el.clientWidth) < 1,
@@ -711,6 +766,14 @@ try {
 			"PASS library progress, non-blocking photos and reuse across navigation",
 		);
 		await bookFlow(page, button, visible);
+		failQuest = true;
+		await page.goto(url + "/quest");
+		await button("Reload").waitFor();
+		assert.equal(await page.locator(".pp-feature-title").count(), 0);
+		assert.equal(await page.getByText("0 badges earned").count(), 0);
+		failQuest = false;
+		await button("Reload").click();
+		await page.locator(".pp-pilot-search").waitFor();
 		await page.goto(url + "/quest");
 		await visible("Explore");
 		await checkLayout("quest");
@@ -749,6 +812,48 @@ try {
 		await flip();
 		await page.locator(".pp-next").filter({ hasText: "بطاقات" }).waitFor();
 		await flip();
+		await page.locator(".pp-feature").click();
+		const remaining = page.locator(".pp-mission input:not(:checked)");
+		while (await remaining.count()) await remaining.first().check();
+		await button("Show a parent").click();
+		await button("Award badge").waitFor();
+		const askWithoutPassword = () =>
+			page.evaluate(
+				async () =>
+					(
+						await fetch("/api/quest", {
+							method: "POST",
+							headers: { "Content-Type": "application/json" },
+							body: JSON.stringify({
+								action: "approve",
+								badgeId: "space-solar-system",
+							}),
+						})
+					).status,
+			);
+		assert.equal(await askWithoutPassword(), 403);
+		await button("Try again").click();
+		await page.locator(".pp-review input").first().check();
+		await button("Return step").click();
+		await page.getByLabel("Parent password").fill("fixture");
+		await button("Confirm").click();
+		await button("Show a parent").waitFor();
+		assert.equal(await remaining.count(), 1);
+		assert(await button("Show a parent").isDisabled());
+		await remaining.first().check();
+		await button("Show a parent").click();
+		const tokens = () => history.filter(([p]) => p === "/auth/v1/token").length;
+		const countBefore = tokens();
+		await button("Award badge").click();
+		await visible("Badge earned!");
+		assert.equal(await page.getByLabel("Parent password").count(), 0);
+		assert.equal(tokens(), countBefore);
+		assert.equal(
+			await page.getByLabel("Flip to see what I learned").count(),
+			0,
+		);
+		await button("Done").click();
+		await visible("1 badge earned");
 		const other = await context.newPage();
 		await other.goto(url);
 		await other.getByRole("button", { name: "Lock parent access" }).click();

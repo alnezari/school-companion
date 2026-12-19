@@ -1,5 +1,5 @@
 "use client";
-import { Pilot } from "@/components/Pilot";
+import { Pilot, Celebration } from "@/components/Pilot";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Mark, KidTop, kidBtn } from "@/components/KidTop";
@@ -222,38 +222,46 @@ function ShelfPages({
           {title} <span>{books.length}</span>
         </h2>
       </div>
-      <div
-        ref={ref}
-        className="pp-track"
-        onScroll={({ currentTarget: el }) => {
-          if (el.clientWidth && count)
-            setIndex(
-              Math.min(
-                count - 1,
-                Math.round(Math.abs(el.scrollLeft) / el.clientWidth),
-              ),
-            );
-        }}
-      >
-        {Array.from({ length: count }, (_, i) => (
-          <div
-            key={books[i * size].id}
-            className={active ? "pp-reading" : "pp-finished"}
-            style={
-              active
-                ? undefined
-                : {
-                    gridTemplateColumns: "repeat(" + size + ", minmax(0, 1fr))",
-                  }
-            }
-          >
-            {books
-              .slice(i * size, (i + 1) * size)
-              .map((b) => render(b, i !== index))}
+      <div className={active && count ? "pp-reader" : undefined}>
+        <div
+          ref={ref}
+          className="pp-track"
+          onScroll={({ currentTarget: el }) => {
+            if (el.clientWidth && count)
+              setIndex(
+                Math.min(
+                  count - 1,
+                  Math.round(Math.abs(el.scrollLeft) / el.clientWidth),
+                ),
+              );
+          }}
+        >
+          {Array.from({ length: count }, (_, i) => (
+            <div
+              key={books[i * size].id}
+              className={active ? "pp-reading" : "pp-finished"}
+              style={
+                active
+                  ? undefined
+                  : {
+                      gridTemplateColumns:
+                        "repeat(" + size + ", minmax(0, 1fr))",
+                    }
+              }
+            >
+              {books
+                .slice(i * size, (i + 1) * size)
+                .map((b) => render(b, i !== index))}
+            </div>
+          ))}
+          {!count && (
+            <p className="pp-card w-full p-4 text-center text-ink-2">{empty}</p>
+          )}
+        </div>
+        {active && count > 0 && (
+          <div className="pp-seat" aria-hidden="true">
+            <Pilot pose="read" />
           </div>
-        ))}
-        {!count && (
-          <p className="pp-card w-full p-4 text-center text-ink-2">{empty}</p>
         )}
       </div>
       {count > 1 && (
@@ -323,9 +331,6 @@ function DifficultyMark({
     </span>
   );
 }
-// Only the current authenticated session knows which page was last saved.
-// Older rows have no page-update timestamp. Do not persist reading history locally.
-const readingPlace = new WeakMap<import("@/lib/launch").SessionScope, string>();
 export default function Books() {
   const [lang] = useLang();
   const tr = useCallback(
@@ -851,7 +856,6 @@ export default function Books() {
         : write.is("completed_at", null)
       ).select("id");
       if (error || !data?.length) throw Error("Update failed");
-      readingPlace.set(scope, b.id);
       setReopen(false);
       setSelected(null);
       setMode("home");
@@ -910,8 +914,6 @@ export default function Books() {
       );
       if (error || updated?.current_page !== Number(page))
         throw Error("Save failed");
-      if (scope && updated.current_page !== selected.current_page)
-        readingPlace.set(scope, selected.id);
       if (
         Number(page) === selected.total_pages &&
         selected.current_page !== selected.total_pages
@@ -1018,11 +1020,6 @@ export default function Books() {
   }
   const { done, active, fresh } = firstShelves(books);
   const isNew = selected && isNewBook(selected);
-  const lastBook = scope && readingPlace.get(scope);
-  const companion =
-    active.find((b) => b.id === lastBook) ??
-    active.find((b) => b.current_page > 0) ??
-    active[0];
   const group = selected?.completed_at ? done : isNew ? fresh : active;
   const index = group.findIndex((b) => b.id === selected?.id);
   const pct = selected
@@ -1237,7 +1234,6 @@ export default function Books() {
                           <Mark name="arrow" />
                         </span>
                       </div>
-                      {companion === b && <Pilot pose="read" />}
                     </button>
                   )}
                 />
@@ -2070,26 +2066,23 @@ export default function Books() {
               animate={{ scale: 1 }}
               className="grid max-h-[95dvh] w-full max-w-sm gap-3 overflow-y-auto rounded-3xl bg-white p-5 text-center shadow-xl"
             >
-              <div
-                className={
-                  editRating ? "rounded-2xl bg-green-soft p-3" : "pp-finish"
-                }
-              >
-                <div>
+              {editRating ? (
+                <div className="rounded-2xl bg-green-soft p-3">
                   <h2 className="font-display text-2xl font-extrabold">
-                    {editRating
-                      ? tr("Edit completion details", "تعديل تفاصيل الإنجاز")
-                      : tr("Great reading!", "قراءة رائعة!")}
+                    {tr("Edit completion details", "تعديل تفاصيل الإنجاز")}
                   </h2>
+                  <bdi>{ratingBook?.title}</bdi>
+                </div>
+              ) : (
+                <Celebration heading={tr("Great reading!", "قراءة رائعة!")}>
                   {ratingBook && (
-                    <p className="mt-1 font-semibold">
+                    <>
                       <bdi>{ratingBook.title}</bdi> · {ratingBook.total_pages}{" "}
                       {tr("pages", "صفحة")}
-                    </p>
+                    </>
                   )}
-                </div>
-                {!editRating && <Pilot pose="star" />}
-              </div>
+                </Celebration>
+              )}
               <p className="font-bold">{tr("Did you like it?", "هل أعجبك؟")}</p>
               <div className="flex justify-center gap-1">
                 {[1, 2, 3, 4, 5].map((n) => (
@@ -2110,9 +2103,9 @@ export default function Books() {
               </p>
               <div className="grid grid-cols-3 gap-2">
                 {[
-                  ["easy", tr("Easy", "سهل"), "bg-green-soft"],
-                  ["medium", tr("Just right", "مناسب"), "bg-orange-soft"],
-                  ["difficult", tr("Hard", "صعب"), "bg-red-soft"],
+                  ["easy", tr("Easy", "سهل")],
+                  ["medium", tr("Just right", "مناسب")],
+                  ["difficult", tr("Hard", "صعب")],
                 ].map(([v, label]) => (
                   <button
                     type="button"
@@ -2120,7 +2113,7 @@ export default function Books() {
                     aria-pressed={difficulty === v}
                     onClick={() => setDifficulty(v)}
                     className={
-                      "min-w-0 overflow-hidden rounded-2xl border p-0.5 " +
+                      "pp-choice min-w-0 overflow-hidden rounded-2xl border " +
                       (difficulty === v
                         ? "border-current " +
                           (v === "easy"

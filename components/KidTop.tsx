@@ -3,7 +3,15 @@ import { useLang } from "@/lib/lang";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-export function LanguageSwitch() {
+export function ParentTools({ children }: { children: ReactNode }) {
+  return (
+    <div className="pp-tools">
+      <LanguageSwitch />
+      {children}
+    </div>
+  );
+}
+function LanguageSwitch() {
   const [lang, setLang] = useLang();
   const ar = lang === "ar";
   return (
@@ -50,7 +58,6 @@ export function KidTop({
             <Mark name="home" />
           </Link>
         )}
-        <LanguageSwitch />
       </div>
       <h1>
         {typeof art === "string" ? (
@@ -60,7 +67,7 @@ export function KidTop({
         )}
         {title}
       </h1>
-      {actions}
+      <ParentTools>{actions}</ParentTools>
     </header>
   );
 }

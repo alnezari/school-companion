@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
+import { adventures } from "@/lib/quest/read";
 import { currentWeek } from "@/lib/school-read";
 import { prepareShelf } from "@/lib/shelf";
 import { motion } from "motion/react";
@@ -10,7 +11,7 @@ import { t } from "@/lib/i18n";
 import { AdminLock, useAdmin } from "@/components/AdminMode";
 import { TAP, enter } from "@/lib/motion";
 
-import { Mark, LanguageSwitch } from "@/components/KidTop";
+import { Mark, ParentTools } from "@/components/KidTop";
 import { TZ } from "@/lib/schedule";
 import { useEffect, useState } from "react";
 
@@ -52,6 +53,8 @@ export default function Launcher() {
     },
   ].filter((a) => a.href !== "/quest" || unlocked);
   function prepare(href: string) {
+    if (unlocked && scope && href === "/quest")
+      void adventures.read(scope).catch(() => {});
     if (scope && href === "/books") void prepareShelf(scope).catch(() => {});
     if (scope && href === "/school-v2")
       void currentWeek.read(scope).catch(() => {});
@@ -65,8 +68,9 @@ export default function Launcher() {
       <div className="pp-wrap">
         <motion.header {...enter(0)} className="pp-hero">
           <div className="pp-date">{date}</div>
-          <LanguageSwitch />
-          <AdminLock />
+          <ParentTools>
+            <AdminLock />
+          </ParentTools>
           <h1 data-greeting>{ar ? "أهلًا، تيم!" : "Hi, Taym!"}</h1>
           <p>{ar ? "إلى أين اليوم؟" : "Where to today?"}</p>
           <img
