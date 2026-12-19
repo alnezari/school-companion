@@ -320,7 +320,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("response", (r) => {
 	if (r.status() >= 400) console.log("Fixture response", r.status());
 });
-async function tabletFit(label) {
+async function tabletLayout(label) {
 	await page.setViewportSize({ width: 1180, height: 796 });
 	await page.evaluate(async () => {
 		await document.fonts.ready;
@@ -329,12 +329,35 @@ async function tabletFit(label) {
 		);
 	});
 	await checkLayout(label);
-	const height = await page.evaluate(
-		() => document.documentElement.scrollHeight,
-	);
-	assert(height <= 796, label + " needs " + height + "px in landscape");
-	const strip = page.locator(".pp-overview,.pp-counts").first();
-	if (await strip.count()) {
+	if (label === "Home") {
+		assert(
+			await page.evaluate(
+				() => document.documentElement.scrollHeight <= innerHeight,
+			),
+		);
+		assert(
+			await page
+				.locator(".pp-app")
+				.evaluateAll((cards) =>
+					cards.every(
+						(card) =>
+							parseFloat(getComputedStyle(card, "::before").width) >
+								card.clientWidth &&
+							card.querySelector("img").clientWidth >= 140,
+					),
+				),
+			"color fields must extend past the edges of the cards",
+		);
+		assert(
+			await page
+				.locator(".pp-hero")
+				.evaluate((el) =>
+					getComputedStyle(el, "::before").backgroundSize.includes("26px 28px"),
+				),
+			"stars must keep their proportions independently of the sky",
+		);
+	} else {
+		const strip = page.locator(".pp-overview,.pp-counts").first();
 		await page.waitForFunction(
 			() =>
 				getComputedStyle(document.querySelector(".pp-overview,.pp-counts"))
@@ -342,9 +365,29 @@ async function tabletFit(label) {
 		);
 		const box = await strip.boundingBox();
 		assert(
-			Math.abs(box.y - 93) < 2 && Math.abs(box.height - 80) < 2,
-			label + " overview alignment",
+			Math.abs(box.y - (label === "School" ? 231 : 188)) <= 3 &&
+				Math.abs(box.height - 100) <= 2,
+			label + " clear cloud line",
 		);
+		assert.equal(
+			await page
+				.locator(".pp-head")
+				.evaluate((el) => getComputedStyle(el, "::after").content),
+			"none",
+		);
+		if (label === "School") {
+			const week = await page
+				.getByLabel("School week", { exact: true })
+				.boundingBox();
+			assert(week.y + week.height < box.y, "week above summary");
+		}
+		if (label === "Library") {
+			const book = await page.locator(".pp-read").first().boundingBox();
+			assert(
+				book.height >= 240 && book.y + book.height < 796,
+				"large reading card",
+			);
+		}
 		assert.equal(
 			await page
 				.locator(".pp-head a svg")
@@ -359,7 +402,7 @@ async function checkLayout(label) {
 		overflow: document.documentElement.scrollWidth > innerWidth,
 		undersized: Array.from(
 			document.querySelectorAll(
-				".pp-round,button.pp-alt,button.pp-subject,.pp-group button,.pp-tile,.pp-filters button",
+				".pp-round,.pp-pips button,button.pp-alt,button.pp-subject,.pp-group button,.pp-tile,.pp-filters button",
 			),
 		)
 			.filter(
@@ -469,7 +512,7 @@ try {
 		await unlock(true);
 		assert.equal(history.length, lockBegin);
 		await visible("My Quest");
-		await tabletFit("Home");
+		await tabletLayout("Home");
 		await context.setOffline(false);
 		await page.getByText("My School", { exact: true }).click();
 		await visible("Loading school plans…");
@@ -485,7 +528,7 @@ try {
 		await visible("Week 17");
 		await visible("20–24 Dec");
 		await checkLayout("tablet school");
-		await tabletFit("School");
+		await tabletLayout("School");
 		assert.equal(await page.locator(".pp-subject").count(), 10);
 		assert.equal(await page.locator(".pp-subject img").count(), 0);
 		assert.equal(await page.locator(".pp-counts img:visible").count(), 3);
@@ -550,7 +593,7 @@ try {
 		assert.match(shelfTitles[0], /Currently Reading/);
 		assert.match(shelfTitles[1], /New Books/);
 		assert.match(shelfTitles[2], /Finished Books/);
-		await tabletFit("Library");
+		await tabletLayout("Library");
 		// Paging one row must not move another row or scroll the whole page.
 		for (const row of await page.locator(".pp-shelf").all()) {
 			const track = row.locator(".pp-track");
@@ -560,10 +603,24 @@ try {
 					el.scrollHeight <= el.clientHeight + 1,
 			);
 			assert(horizontal, "single-row book track");
-			await row.getByRole("button", { name: "Next", exact: true }).tap();
-			await row.getByText("2 / 2").waitFor();
-			await row.getByRole("button", { name: "Previous", exact: true }).tap();
-			await row.getByText("1 / 2").waitFor();
+			const dots = row.locator(".pp-pips");
+			assert.equal(await dots.innerText(), "");
+			assert(
+				(await dots.boundingBox()).y >=
+					(await track.boundingBox()).y +
+						(await track.boundingBox()).height -
+						1,
+			);
+			for (const n of [2, 1]) {
+				const dot = dots.getByRole("button", { name: "Page " + n + " of 2" });
+				await dot.tap();
+				await dot.and(page.locator('[aria-current="page"]')).waitFor();
+				await page.waitForFunction(
+					([el, target]) =>
+						Math.abs(Math.abs(el.scrollLeft) - target * el.clientWidth) < 1,
+					[await track.elementHandle(), n - 1],
+				);
+			}
 		}
 		const fresh = page.getByRole("region", { name: "New Books" });
 		assert.equal(
@@ -629,6 +686,7 @@ try {
 		await page.goto(url + "/quest");
 		await visible("Explore");
 		await checkLayout("quest");
+		await tabletLayout("Quest");
 		assert.equal(await page.locator(".pp-filters img").count(), 0);
 		await page
 			.getByRole("button", { name: /Solar System, 0/ })

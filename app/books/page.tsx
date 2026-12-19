@@ -210,31 +210,6 @@ function ShelfPages({
     observer.observe(el);
     return () => observer.disconnect();
   }, [active, count]);
-  const step = (delta: number) => (
-    <button
-      type="button"
-      className="pp-step"
-      aria-label={
-        delta < 0
-          ? lang === "ar"
-            ? "السابق"
-            : "Previous"
-          : lang === "ar"
-            ? "التالي"
-            : "Next"
-      }
-      disabled={index + delta < 0 || index + delta >= count}
-      onClick={() => {
-        const el = ref.current;
-        if (el)
-          el.scrollTo({
-            left: (lang === "ar" ? -1 : 1) * (index + delta) * el.clientWidth,
-          });
-      }}
-    >
-      <Mark name={delta < 0 ? "back" : "arrow"} />
-    </button>
-  );
   return (
     <motion.section
       aria-label={title}
@@ -245,15 +220,6 @@ function ShelfPages({
         <h2 className="pp-section">
           {title} <span>{books.length}</span>
         </h2>
-        {count > 1 && (
-          <div className="pp-pager">
-            {step(-1)}
-            <span aria-live="polite" dir="ltr">
-              {index + 1} / {count}
-            </span>
-            {step(1)}
-          </div>
-        )}
       </div>
       <div
         ref={ref}
@@ -289,6 +255,29 @@ function ShelfPages({
           <p className="pp-card w-full p-4 text-center text-ink-2">{empty}</p>
         )}
       </div>
+      {count > 1 && (
+        <div className="pp-pips">
+          {Array.from({ length: count }, (_, i) => (
+            <button
+              type="button"
+              key={books[i * size].id}
+              aria-label={
+                lang === "ar"
+                  ? "الصفحة " + (i + 1) + " من " + count
+                  : "Page " + (i + 1) + " of " + count
+              }
+              aria-current={index === i ? "page" : undefined}
+              onClick={() => {
+                const el = ref.current;
+                if (el)
+                  el.scrollTo({
+                    left: (lang === "ar" ? -1 : 1) * i * el.clientWidth,
+                  });
+              }}
+            />
+          ))}
+        </div>
+      )}
     </motion.section>
   );
 }
@@ -1084,8 +1073,10 @@ export default function Books() {
     };
   }, [mode, addedBook, closeBook]);
 
+  const showShelves =
+    mode === "home" || (mode === "read" && modalReturn === "home");
   return (
-    <main className="pp pp-library">
+    <main className="pp pp-library" data-shelves={showShelves || undefined}>
       <KidTop
         actions={<AdminLock />}
         art="library"
@@ -1146,7 +1137,7 @@ export default function Books() {
             </button>
           </p>
         )}
-        {(mode === "home" || (mode === "read" && modalReturn === "home")) && (
+        {showShelves && (
           <>
             {loading ? (
               <p className="text-center">…</p>
