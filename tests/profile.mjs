@@ -2,7 +2,7 @@ import { performance } from "node:perf_hooks";
 export async function profile(browser, url, history, user) {
 	console.log(browser.version());
 	for (const dwell of [0, 1200])
-		for (const target of ["My Library", "My school"])
+		for (const target of ["My Library", "My School"])
 			for (let i = 0; i < Number(process.env.SAMPLES || 5); i++) {
 				const context = await browser.newContext({
 					viewport: { width: 820, height: 1180 },
@@ -32,7 +32,7 @@ export async function profile(browser, url, history, user) {
 					history.length = 0;
 					const start = performance.now();
 					await page.locator("form button").first().click();
-					const tile = page.getByText(target, { exact: true });
+					const tile = page.getByRole("button", { name: target });
 					await tile.waitFor();
 					const home = Math.round(performance.now() - start);
 					if (dwell) await page.waitForTimeout(dwell);

@@ -285,15 +285,30 @@ await context.addInitScript(() => {
 		};
 	}
 	new MutationObserver(() => {
-		const text = document.querySelector("h1")?.textContent;
-		if (text?.includes("👋") && window.greetings.at(-1) !== text)
-			window.greetings.push(text);
+		const text = document.querySelector("[data-greeting]")?.textContent;
+		if (text && window.greetings.at(-1) !== text) window.greetings.push(text);
 	}).observe(document, { childList: true, subtree: true, characterData: true });
 });
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("response", (r) => {
 	if (r.status() >= 400) console.log("Fixture response", r.status());
 });
+async function checkLayout(label) {
+	const { overflow, undersized } = await page.evaluate(() => ({
+		overflow: document.documentElement.scrollWidth > innerWidth,
+		undersized: Array.from(
+			document.querySelectorAll(
+				".pp-round,button.pp-alt,button.pp-subject,.pp-group button,.pp-tile,.pp-filters button",
+			),
+		)
+			.filter(
+				(el) => el.offsetWidth && (el.offsetWidth < 44 || el.offsetHeight < 44),
+			)
+			.map((el) => el.getAttribute("aria-label") || el.textContent),
+	}));
+	assert(!overflow, label + " horizontal overflow");
+	assert.deepEqual(undersized, [], label + " touch targets");
+}
 const button = (name) => page.getByRole("button", { name, exact: true });
 const visible = async (text) =>
 	page.getByText(text, { exact: true }).first().waitFor();
@@ -358,11 +373,11 @@ try {
 		await page.locator("input[type=password]").fill("fixture");
 		await page.locator("form button").first().click();
 		await visible("My Library");
-		await visible("Hi TAYM 👋");
+		await visible("Hi, Taym!");
 		const idle = history.length;
 		await page.waitForTimeout(450);
 		assert.deepEqual(await page.evaluate(() => window.greetings), [
-			"Hi TAYM 👋",
+			"Hi, Taym!",
 		]);
 		assert.deepEqual(
 			history.slice(idle),
@@ -394,7 +409,7 @@ try {
 		assert.equal(history.length, lockBegin);
 		await visible("My Quest");
 		await context.setOffline(false);
-		await page.getByText("My school", { exact: true }).click();
+		await page.getByText("My School", { exact: true }).click();
 		await visible("Loading school plans…");
 		const week = page.locator('[aria-label="School week"]');
 		assert.equal((await week.innerText()).trim(), "School week");
@@ -407,6 +422,15 @@ try {
 		firstSnapshot.resolve();
 		await visible("Week 17");
 		await visible("20–24 Dec");
+		await checkLayout("tablet school");
+		assert.equal(await page.locator(".pp-subject").count(), 10);
+		assert.equal(await page.locator(".pp-subject img").count(), 0);
+		assert.equal(await page.locator(".pp-counts img:visible").count(), 3);
+		await page.setViewportSize({ width: 320, height: 720 });
+		await checkLayout("small school");
+		assert.equal(await page.locator(".pp-counts img:visible").count(), 0);
+		assert.equal(await page.locator(".pp-counts svg:visible").count(), 3);
+		await page.setViewportSize({ width: 820, height: 1180 });
 		await page.getByText("Mathematics", { exact: true }).click();
 		await button("Previous week").click();
 		await visible("Week 16");
@@ -417,6 +441,8 @@ try {
 		await unlock();
 		await context.setOffline(false);
 		const check = page.getByRole("checkbox").first();
+		await check.waitFor();
+		await checkLayout("subject");
 		failProgress = true;
 		await check.click();
 		await page
@@ -456,6 +482,10 @@ try {
 		await page.waitForFunction(() => window.testRestoreFocus);
 		await button("Lock parent access").waitFor();
 		await visible("Fixture Book");
+		await checkLayout("library");
+		const shelfTitles = await page.locator(".pp-section").allTextContents();
+		assert.match(shelfTitles[0], /Currently Reading/);
+		assert.match(shelfTitles[1], /Finished Books/);
 		assert.equal(
 			await page.getByRole("img", { name: "Fixture Book" }).count(),
 			0,
@@ -492,7 +522,7 @@ try {
 		assert.equal(book.current_page, 5);
 		await button("Done").click();
 		await page.getByRole("link", { name: "Home" }).click();
-		await visible("Hi TAYM 👋");
+		await visible("Hi, Taym!");
 		await page.getByText("My Library", { exact: true }).click();
 		await visible("Fixture Book");
 		await visible("5 out of 30 pages");
@@ -503,6 +533,8 @@ try {
 		await bookFlow(page, button, visible);
 		await page.goto(url + "/quest");
 		await visible("Explore");
+		await checkLayout("quest");
+		assert.equal(await page.locator(".pp-filters img").count(), 0);
 		await page
 			.getByRole("button", { name: /Solar System, 0/ })
 			.first()
@@ -536,9 +568,11 @@ try {
 		assert.deepEqual(external, []);
 		await page.goto(url);
 		await page.setViewportSize({ width: 390, height: 844 });
+		await page.emulateMedia({ reducedMotion: "reduce" });
 		await page.evaluate(() => localStorage.setItem("lang", "ar"));
 		await page.reload();
-		await visible("أهلًا TAYM 👋");
+		await visible("أهلًا، تيم!");
+		await checkLayout("rtl home");
 		assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
 		assert(
 			await page.evaluate(

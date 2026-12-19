@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
-import { KidTop, kidBtn } from "@/components/KidTop";
+import { Mark, KidTop, kidBtn } from "@/components/KidTop";
 import { useLang } from "@/lib/lang";
 import { enter, TAP, QUICK } from "@/lib/motion";
 import {
@@ -23,7 +23,7 @@ import {
   forgetPhotos,
 } from "@/lib/shelf";
 const parentAction =
-  "min-h-10 rounded-xl bg-paper px-3 py-2 text-sm font-semibold text-ink-2 disabled:opacity-50";
+  "min-h-12 rounded-xl bg-paper px-3 py-2 text-sm font-semibold text-ink-2 disabled:opacity-50";
 const primary =
   "min-h-14 rounded-2xl bg-green px-5 py-3 font-display text-xl font-extrabold text-white shadow-sm disabled:opacity-50";
 const field =
@@ -207,7 +207,7 @@ function ShelfPages({
             key={i}
             className={
               "grid w-full shrink-0 snap-start content-start gap-3 p-1 " +
-              (active ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-5")
+              (active ? "pp-reading" : "pp-finished")
             }
           >
             {books
@@ -217,7 +217,7 @@ function ShelfPages({
         ))}
       </div>
       {count > 1 && (
-        <div className="mt-2 flex justify-center gap-2">
+        <div className="mt-2 flex justify-center-safe gap-2 overflow-x-auto">
           {Array.from({ length: count }, (_, i) => (
             <button
               key={i}
@@ -228,10 +228,14 @@ function ShelfPages({
                 ref.current?.children[i]?.scrollIntoView({
                   block: "nearest",
                   inline: "start",
-                  behavior: "smooth",
+                  behavior: window.matchMedia(
+                    "(prefers-reduced-motion: reduce)",
+                  ).matches
+                    ? "instant"
+                    : "smooth",
                 })
               }
-              className="grid h-8 w-8 place-items-center"
+              className="grid size-12 shrink-0 place-items-center"
             >
               <span
                 className={
@@ -1010,19 +1014,19 @@ export default function Books() {
   }, [mode, addedBook, closeBook]);
 
   return (
-    <main className="min-h-dvh bg-kid px-4 pb-8 pt-4 sm:px-6 lg:px-10">
+    <main className="pp pp-library">
       <KidTop
         actions={<AdminLock />}
-        className="max-w-5xl"
+        art="library"
         title={
           mode === "new"
             ? editBook
-              ? tr("📗 Edit Book", "📗 تعديل الكتاب")
-              : tr("📗 Add a New Book", "📗 إضافة كتاب جديد")
-            : tr("📚 My Library", "📚 مكتبتي")
+              ? tr("Edit Book", "تعديل الكتاب")
+              : tr("Add a New Book", "إضافة كتاب جديد")
+            : tr("My Library", "مكتبتي")
         }
       />
-      <div className="mx-auto mt-5 max-w-5xl">
+      <div className="pp-wrap">
         <input
           ref={frontInput}
           type="file"
@@ -1077,92 +1081,106 @@ export default function Books() {
               <p className="text-center">…</p>
             ) : (
               <>
-                <motion.div
-                  {...enter(0)}
-                  className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-stretch gap-2 sm:gap-3"
-                >
-                  <div className="flex min-w-0 items-center gap-2 rounded-3xl bg-white p-3 text-start shadow-sm sm:gap-3 sm:p-4">
-                    <span
-                      aria-hidden="true"
-                      className="hidden shrink-0 text-5xl sm:block lg:text-6xl"
-                    >
-                      🎯
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="font-display text-base font-extrabold sm:text-lg">
-                        {tr("Reading Goal", "هدف القراءة")}
-                      </div>
-                      <div className="mt-1 flex items-center justify-between gap-1 text-xs font-semibold text-ink-2 sm:text-sm">
-                        <span>
-                          {done.length} {tr("out of", "من")} {books.length}
-                        </span>
-                        <span className="font-display text-lg font-extrabold text-green">
-                          {books.length
-                            ? Math.round((done.length / books.length) * 100)
-                            : 0}
-                          %
-                        </span>
-                      </div>
-                      <div
-                        role="progressbar"
-                        aria-label={tr("Reading Goal", "هدف القراءة")}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={
-                          books.length
-                            ? Math.round((done.length / books.length) * 100)
-                            : 0
-                        }
-                        className="mt-1 h-3 overflow-hidden rounded-full bg-green-soft"
-                      >
-                        <div
-                          className="h-full rounded-full bg-green"
-                          style={{
-                            width:
-                              (books.length
-                                ? (done.length / books.length) * 100
-                                : 0) + "%",
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex min-w-0 items-center justify-center gap-2 rounded-3xl bg-white p-3 text-center shadow-sm sm:gap-4 sm:p-4">
-                    <span
-                      aria-hidden="true"
-                      className="hidden text-4xl sm:block"
-                    >
-                      📄
-                    </span>
-                    <div className="min-w-0">
-                      <div className="font-display text-2xl font-extrabold text-blue sm:text-4xl">
-                        {books.reduce((n, b) => n + b.current_page, 0)}
-                      </div>
-                      <div className="text-sm font-semibold text-ink-2 sm:text-base">
-                        {tr("Pages Read", "صفحات مقروءة")}
-                      </div>
+                <motion.div {...enter(0)} className="pp-card pp-overview">
+                  <div className="pp-total">
+                    <Mark name="book" />
+                    <div>
+                      {books.reduce((n, b) => n + b.current_page, 0)}{" "}
+                      {tr("pages read", "صفحات مقروءة")}
+                      {books.length > 0 && (
+                        <small className="mt-1 block text-sm font-semibold text-ink-2">
+                          {tr("Reading goal", "هدف القراءة")} · {done.length}{" "}
+                          {tr("of", "من")} {books.length}
+                        </small>
+                      )}
                     </div>
                   </div>
                   <motion.button
                     data-motion-press
                     whileTap={TAP}
                     onClick={start}
-                    className="flex aspect-square w-24 flex-col items-center justify-center gap-1 rounded-3xl bg-green p-2 text-center font-display text-base font-extrabold text-white shadow-sm sm:w-28"
+                    className="pp-alt"
                   >
-                    <span aria-hidden="true" className="text-3xl">
-                      📖
-                    </span>
+                    <Mark name="plus" />
                     {tr("New Book", "كتاب جديد")}
                   </motion.button>
                 </motion.div>
-                <motion.section {...enter(1)} className="mt-4">
-                  <h2 className="mb-3 flex items-center gap-2 font-display text-2xl font-extrabold">
+                <motion.section {...enter(1)} className="mt-6">
+                  <h2 className="pp-section flex items-center gap-3">
+                    {tr("Currently Reading", "أقرأ الآن")}
+                    <span className="grid h-8 min-w-8 place-items-center rounded-full bg-green-soft px-2 text-base font-extrabold text-green">
+                      {active.length}
+                    </span>
+                  </h2>
+                  <ShelfPages
+                    active
+                    key={active.length}
+                    books={active}
+                    render={(b, deferred) => (
+                      <button
+                        key={b.id}
+                        onClick={() => open(b)}
+                        className="pp-card pp-read"
+                      >
+                        <div className="pp-cover">
+                          <Cover renew={renew} b={b} deferred={deferred} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="line-clamp-2 font-display text-xl font-extrabold">
+                            {b.title}
+                          </h3>
+                          <div className="mt-1 flex items-center justify-between gap-2 text-sm">
+                            <span>
+                              {b.current_page} {tr("out of", "من")}{" "}
+                              {b.total_pages} {tr("pages", "صفحة")}
+                            </span>
+                            <span className="font-display text-xl font-extrabold text-green">
+                              {Math.round(
+                                (b.current_page / b.total_pages) * 100,
+                              )}
+                              %
+                            </span>
+                          </div>
+                          <div
+                            role="progressbar"
+                            aria-valuenow={b.current_page}
+                            aria-valuemin={0}
+                            aria-valuemax={b.total_pages}
+                            className="mt-2 h-3 overflow-hidden rounded-full bg-green-soft"
+                          >
+                            <div
+                              className="smooth-progress h-full rounded-full bg-green"
+                              style={{
+                                width:
+                                  (b.current_page / b.total_pages) * 100 + "%",
+                              }}
+                            />
+                          </div>
+                          <span className="pp-main">
+                            {tr("Update page", "تحديث الصفحة")}
+                            <Mark name="arrow" />
+                          </span>
+                        </div>
+                      </button>
+                    )}
+                  />
+                </motion.section>
+                {!active.length && (
+                  <p className="pp-card p-6 text-center text-ink-2">
+                    {tr(
+                      "Choose New Book to start reading.",
+                      "اختر كتابًا جديدًا لتبدأ القراءة.",
+                    )}
+                  </p>
+                )}
+                <motion.section {...enter(2)} className="mt-4">
+                  <h2 className="pp-section flex items-center gap-3">
                     {tr("Finished Books", "الكتب المكتملة")}
                     <span className="grid h-8 min-w-8 place-items-center rounded-full bg-green-soft px-2 text-base font-extrabold text-green">
                       {done.length}
                     </span>
                   </h2>
-                  <div className="rounded-2xl bg-white/70 p-4">
+                  <div className="pp-card p-3 sm:p-5">
                     <ShelfPages
                       key={done.length}
                       books={done}
@@ -1186,7 +1204,7 @@ export default function Books() {
                             <span
                               role="img"
                               aria-label={tr("Completed", "مكتمل")}
-                              className="pointer-events-none absolute -right-0.5 -top-1 w-[25%] min-w-5 max-w-10"
+                              className="pointer-events-none absolute right-1 -bottom-1 w-[25%] min-w-5 max-w-10"
                               style={{
                                 filter:
                                   "drop-shadow(1px 2px 2px rgba(91,57,0,.38))",
@@ -1285,62 +1303,6 @@ export default function Books() {
                     )}
                   </div>
                 </motion.section>
-                <motion.section {...enter(2)} className="mt-6">
-                  <h2 className="mb-3 flex items-center gap-2 font-display text-2xl font-extrabold">
-                    {tr("Currently Reading", "أقرأ الآن")}
-                    <span className="grid h-8 min-w-8 place-items-center rounded-full bg-orange-soft px-2 text-base font-extrabold text-orange">
-                      {active.length}
-                    </span>
-                  </h2>
-                  <ShelfPages
-                    active
-                    key={active.length}
-                    books={active}
-                    render={(b, deferred) => (
-                      <button
-                        key={b.id}
-                        onClick={() => open(b)}
-                        className="flex min-w-0 items-center gap-3 rounded-3xl bg-white p-3 text-start shadow-sm"
-                      >
-                        <div className="w-20 shrink-0">
-                          <Cover renew={renew} b={b} deferred={deferred} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="line-clamp-2 font-display text-xl font-extrabold">
-                            {b.title}
-                          </h3>
-                          <div className="mt-1 flex items-center justify-between gap-2 text-sm">
-                            <span>
-                              {b.current_page} {tr("out of", "من")}{" "}
-                              {b.total_pages} {tr("pages", "صفحة")}
-                            </span>
-                            <span className="font-display text-xl font-extrabold text-green">
-                              {Math.round(
-                                (b.current_page / b.total_pages) * 100,
-                              )}
-                              %
-                            </span>
-                          </div>
-                          <div
-                            role="progressbar"
-                            aria-valuenow={b.current_page}
-                            aria-valuemin={0}
-                            aria-valuemax={b.total_pages}
-                            className="mt-2 h-4 overflow-hidden rounded-full bg-green-soft"
-                          >
-                            <div
-                              className="h-full rounded-full bg-green"
-                              style={{
-                                width:
-                                  (b.current_page / b.total_pages) * 100 + "%",
-                              }}
-                            />
-                          </div>
-                        </div>
-                      </button>
-                    )}
-                  />
-                </motion.section>
               </>
             )}
           </>
@@ -1372,15 +1334,18 @@ export default function Books() {
                   </span>
                 </>
               ) : (
-                tr("＋ Choose book cover", "＋ اختر غلاف الكتاب")
+                <span className="pp-add-cover">
+                  <Mark name="camera" />
+                  {tr("Choose book cover", "اختر غلاف الكتاب")}
+                </span>
               )}
             </button>
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="pp-scan-row">
               <button
                 type="button"
                 disabled={busy || scanning}
                 onClick={() => input.current?.click()}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-green-soft px-4 py-2 text-sm font-extrabold text-green"
+                className="pp-alt pp-scan"
               >
                 <svg
                   aria-hidden="true"
@@ -1399,9 +1364,10 @@ export default function Books() {
                 <button
                   type="button"
                   disabled={busy || scanning}
-                  className="min-h-11 px-2 text-sm font-semibold text-ink-2"
+                  className="pp-alt pp-scan"
                   onClick={enterISBN}
                 >
+                  <Mark name="keys" />
                   {tr("Enter ISBN", "إدخال ISBN")}
                 </button>
               )}
@@ -1447,14 +1413,6 @@ export default function Books() {
                       />
                     </label>
                     <label className="text-xs font-semibold text-ink-2">
-                      {tr("Author", "المؤلف")}
-                      <input
-                        className={field}
-                        value={author}
-                        onChange={(e) => setAuthor(e.target.value)}
-                      />
-                    </label>
-                    <label className="text-xs font-semibold text-ink-2">
                       {tr("Total pages", "عدد الصفحات")}
                       <input
                         required
@@ -1467,41 +1425,62 @@ export default function Books() {
                         onChange={(e) => setTotal(e.target.value)}
                       />
                     </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      {[
-                        [tr("Category", "التصنيف"), category, setCategory],
-                        [tr("Language", "اللغة"), language, setLanguage],
-                        [tr("Reading level", "مستوى القراءة"), level, setLevel],
-                        [tr("Word count", "عدد الكلمات"), words, setWords],
-                      ].map(([label, value, setter], i) => (
-                        <label
-                          key={i}
-                          className="min-w-0 text-xs font-semibold text-ink-2"
-                        >
-                          {label as string}
+                    <details className="grid gap-3">
+                      <summary className="cursor-pointer py-3 font-bold text-green">
+                        {tr("More details", "تفاصيل إضافية")}
+                      </summary>
+                      <div className="grid gap-3">
+                        <label className="text-xs font-semibold text-ink-2">
+                          {tr("Author", "المؤلف")}
                           <input
-                            className={field + " text-base"}
-                            type={i === 3 ? "number" : "text"}
-                            min={i === 3 ? 1 : undefined}
-                            value={value as string}
-                            onChange={(e) =>
-                              (setter as (s: string) => void)(e.target.value)
-                            }
+                            className={field}
+                            value={author}
+                            onChange={(e) => setAuthor(e.target.value)}
                           />
                         </label>
-                      ))}
-                    </div>
-                    <label className="text-xs font-semibold text-ink-2">
-                      {tr(
-                        "Subjects (comma separated)",
-                        "الموضوعات (مفصولة بفواصل)",
-                      )}
-                      <input
-                        className={field + " text-base"}
-                        value={subjects}
-                        onChange={(e) => setSubjects(e.target.value)}
-                      />
-                    </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          {[
+                            [tr("Category", "التصنيف"), category, setCategory],
+                            [tr("Language", "اللغة"), language, setLanguage],
+                            [
+                              tr("Reading level", "مستوى القراءة"),
+                              level,
+                              setLevel,
+                            ],
+                            [tr("Word count", "عدد الكلمات"), words, setWords],
+                          ].map(([label, value, setter], i) => (
+                            <label
+                              key={i}
+                              className="min-w-0 text-xs font-semibold text-ink-2"
+                            >
+                              {label as string}
+                              <input
+                                className={field + " text-base"}
+                                type={i === 3 ? "number" : "text"}
+                                min={i === 3 ? 1 : undefined}
+                                value={value as string}
+                                onChange={(e) =>
+                                  (setter as (s: string) => void)(
+                                    e.target.value,
+                                  )
+                                }
+                              />
+                            </label>
+                          ))}
+                        </div>
+                        <label className="text-xs font-semibold text-ink-2">
+                          {tr(
+                            "Subjects (comma separated)",
+                            "الموضوعات (مفصولة بفواصل)",
+                          )}
+                          <input
+                            className={field + " text-base"}
+                            value={subjects}
+                            onChange={(e) => setSubjects(e.target.value)}
+                          />
+                        </label>
+                      </div>
+                    </details>
                   </>
                 )}
                 <button

@@ -3,7 +3,7 @@ const dict = {
   en: {
     hi: "Hi",
     pinWrong: "That's not it",
-    schoolApp: "My school",
+    schoolApp: "My School",
     notifError: "Could not sign in. Please try again.",
     pinLoginTitle: "Enter the family PIN",
     useEmail: "Use email and password instead",
