@@ -1,39 +1,39 @@
 "use client";
 import { useEffect, useState, useRef, useCallback } from "react";
-import { KidTop, kidBtn } from "@/components/KidTop";
+import { Mark, KidTop, kidBtn } from "@/components/KidTop";
 
 import { AdminLock } from "@/components/AdminMode";
 import catalog from "@/lib/quest/catalog.json";
 import { badgeEmoji, fluentArt } from "@/lib/quest/artwork";
 
-const categories: Record<string, [string, string]> = {
-  space: ["🪐", "Space"],
-  earth: ["🌋", "Earth"],
-  weather: ["🌦️", "Weather"],
-  oceans: ["🌊", "Oceans"],
-  animals: ["🦎", "Animals"],
-  plants: ["🌱", "Plants"],
-  environment: ["🌿", "Environment"],
-  physics: ["🧲", "Physics"],
-  chemistry: ["🧪", "Chemistry"],
-  engineering: ["⚙️", "Engineering"],
-  technology: ["🤖", "Technology"],
-  transport: ["✈️", "Transport"],
-  making: ["🛠️", "Making"],
-  geography: ["🌍", "Geography"],
-  history: ["🏛️", "History"],
-  cultures: ["🌐", "Cultures"],
-  arts: ["🎨", "Arts"],
-  body: ["🫀", "Body"],
-  nutrition: ["🥗", "Nutrition"],
-  cooking: ["🍳", "Cooking"],
-  home: ["🏠", "Life Skills"],
-  money: ["💰", "Money"],
-  safety: ["🧭", "Safety"],
-  thinking: ["🧠", "Thinking"],
-  communication: ["🤝", "Communication"],
-  character: ["❤️", "Emotions"],
-  community: ["🏘️", "Community"],
+const categories: Record<string, string> = {
+  space: "Space",
+  earth: "Earth",
+  weather: "Weather",
+  oceans: "Oceans",
+  animals: "Animals",
+  plants: "Plants",
+  environment: "Environment",
+  physics: "Physics",
+  chemistry: "Chemistry",
+  engineering: "Engineering",
+  technology: "Technology",
+  transport: "Transport",
+  making: "Making",
+  geography: "Geography",
+  history: "History",
+  cultures: "Cultures",
+  arts: "Arts",
+  body: "Body",
+  nutrition: "Nutrition",
+  cooking: "Cooking",
+  home: "Life Skills",
+  money: "Money",
+  safety: "Safety",
+  thinking: "Thinking",
+  communication: "Communication",
+  character: "Emotions",
+  community: "Community",
 };
 type Badge = (typeof catalog)[number]["badges"][number];
 type Progress = {
@@ -240,8 +240,20 @@ export default function Quest() {
     if (!navReady || collection) return;
     const el = sliderRef.current;
     if (el)
-      el.scrollLeft = Math.min(restorePage.current, pages - 1) * el.clientWidth;
+      el.scrollLeft =
+        (getComputedStyle(el).direction === "rtl" ? -1 : 1) *
+        Math.min(restorePage.current, pages - 1) *
+        el.clientWidth;
   }, [collection, navReady, pages]);
+  function showPage(index: number) {
+    sliderRef.current?.children[index]?.scrollIntoView({
+      block: "nearest",
+      inline: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
+  }
   function changeCategory(next: string | null) {
     restorePage.current = 0;
     if (sliderRef.current) sliderRef.current.scrollLeft = 0;
@@ -461,7 +473,7 @@ export default function Quest() {
           setFlipped(false);
           setSelected(b);
         }}
-        className={`relative flex h-32 sm:h-36 flex-col items-center justify-center gap-1 rounded-2xl border p-2 text-center shadow-sm active:scale-[.98] ${state?.status === "in_progress" || state?.status === "awaiting_review" ? "border-violet-400 bg-violet-50 ring-1 ring-violet-300" : state?.status === "earned" ? "border-amber-300 bg-amber-50" : "border-line bg-white"}`}
+        className={`pp-tile relative flex flex-col items-center justify-center gap-2 p-2 text-center border ${state?.status === "in_progress" || state?.status === "awaiting_review" ? "border-violet-400 bg-violet-50 ring-1 ring-violet-300" : state?.status === "earned" ? "border-amber-300 bg-amber-50" : "border-transparent bg-white"}`}
       >
         <BadgeArt
           id={b.id}
@@ -470,7 +482,7 @@ export default function Quest() {
           percent={percent}
           color={colors[b.id]}
         />
-        <span className="flex h-9 w-full items-center justify-center font-display text-sm font-bold leading-tight">
+        <span className="flex min-h-10 w-full items-center justify-center font-display text-sm font-extrabold leading-tight sm:text-lg">
           <span className="line-clamp-2">{b.title}</span>
         </span>
         {(state?.status === "in_progress" ||
@@ -484,9 +496,15 @@ export default function Quest() {
     );
   }
   return (
-    <main className="min-h-dvh bg-kid px-4 py-5 sm:px-6">
-      <div className="mx-auto max-w-5xl">
-        <KidTop title="🧭 My Quest" actions={<AdminLock />} />
+    <main className="pp pp-compass">
+      <div className="pp-wrap">
+        <KidTop
+          art="compass"
+          title={collection ? "My badges" : "My Quest"}
+          actions={<AdminLock />}
+          back={collection ? back : undefined}
+          backLabel="Back to My Quest"
+        />
 
         {loading && (
           <p role="status" className="mt-3">
@@ -508,11 +526,6 @@ export default function Quest() {
             </button>
           </div>
         )}
-        {collection && (
-          <button onClick={back} className={kidBtn + " mt-4"}>
-            ← Back
-          </button>
-        )}
         {selected && (
           <div
             className="smooth-backdrop fixed inset-0 z-40 flex items-center justify-center bg-black/45 p-4"
@@ -529,9 +542,9 @@ export default function Quest() {
                 <button
                   aria-label="Close badge"
                   onClick={back}
-                  className="absolute right-3 top-3 z-10 grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-xl"
+                  className="absolute right-3 top-3 z-10 grid size-12 place-items-center rounded-full bg-slate-100 text-xl"
                 >
-                  ×
+                  <Mark name="close" />
                 </button>
               )}
               {saveError && (
@@ -633,7 +646,7 @@ export default function Quest() {
                       }
                       title={flipped ? "Show medal" : "What I learned"}
                       onClick={() => setFlipped((v) => !v)}
-                      className="absolute left-2 top-2 grid h-10 w-10 place-items-center rounded-full bg-white/90 text-2xl font-bold text-violet-700 shadow-sm"
+                      className="absolute left-2 top-2 grid size-12 place-items-center rounded-full bg-white/90 text-2xl font-bold text-violet-700 shadow-sm"
                     >
                       ↻
                     </button>
@@ -683,7 +696,7 @@ export default function Quest() {
                     {selected.requirements.map((r) => (
                       <label
                         key={r.id}
-                        className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2 text-base transition-colors ${isChecked(r.id) ? "border-violet-300 bg-violet-100" : "border-violet-100 bg-violet-50"}`}
+                        className={`pp-mission flex cursor-pointer items-center gap-4 rounded-2xl border px-4 py-4 text-base sm:text-lg transition-colors ${isChecked(r.id) ? "border-green-soft bg-green-soft text-green" : "border-line bg-white"}`}
                       >
                         <input
                           type="checkbox"
@@ -696,7 +709,7 @@ export default function Quest() {
                             p?.status === "awaiting_review"
                           }
                           onChange={() => toggle(r.id)}
-                          className="h-6 w-6 shrink-0 accent-violet-600"
+                          className="size-7 shrink-0 accent-green"
                         />
                         <span className="flex-1 leading-snug">{r.text}</span>
                       </label>
@@ -723,8 +736,7 @@ export default function Quest() {
                             setFlipped(false);
                           }}
                         >
-                          🧭 My current adventure{" "}
-                          <span aria-hidden="true">→</span>
+                          My current adventure <span aria-hidden="true">→</span>
                         </button>
                       </div>
                     ) : (
@@ -755,13 +767,19 @@ export default function Quest() {
                         !selected.requirements.every((r) => isChecked(r.id))
                       }
                       onClick={request}
-                      className="mt-5 w-full rounded-2xl bg-indigo-600 p-4 text-xl font-bold text-white disabled:opacity-40"
+                      className="pp-main mt-5 w-full disabled:opacity-50"
                     >
                       Ask my parent
                     </button>
                   )}
                   {p?.status === "in_progress" && (
                     <div className="mt-3 text-center">
+                      {!cancelConfirm && (
+                        <button className="pp-alt w-full" onClick={back}>
+                          <Mark name="pause" />
+                          Finish later
+                        </button>
+                      )}
                       {cancelConfirm ? (
                         <div className="rounded-xl bg-red-50 p-3">
                           <p>
@@ -824,7 +842,6 @@ export default function Quest() {
         )}
         {collection ? (
           <section className="mt-5">
-            <h2 className="font-display text-2xl font-extrabold">My badges</h2>
             {earned.length ? (
               <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {earned.map(tile)}
@@ -837,50 +854,41 @@ export default function Quest() {
           </section>
         ) : (
           <>
-            <div className="mt-5 rounded-[2rem] bg-gradient-to-br from-indigo-600 to-purple-700 p-6 text-white shadow-md">
-              <div className="flex flex-wrap items-center gap-5">
-                <div className="min-w-[190px] flex-1">
-                  <h2 className="font-display text-3xl font-extrabold">
-                    ✨ Discover your world!
-                  </h2>
-                  <p className="mt-2 text-sm sm:text-[clamp(0.75rem,1.35vw,1rem)] sm:whitespace-nowrap">
-                    Explore, create and collect your achievements.
-                  </p>
-                  <button
-                    onClick={() => setCollection(true)}
-                    className="mt-4 rounded-2xl bg-white px-5 py-3 font-bold text-indigo-800"
-                  >
-                    🏅 My badges · {earned.length}
-                  </button>
-                </div>
-                {suggestion && (
-                  <button
-                    onClick={() => {
-                      setSelected(suggestion);
-                      setFlipped(false);
-                    }}
-                    className="flex max-w-sm flex-1 items-center gap-3 p-1 text-left active:scale-[.98]"
-                  >
-                    <span className="shrink-0">
-                      <BadgeArt id={suggestion.id} />
-                    </span>
-                    <span>
-                      <span className="block text-sm text-white/85">
-                        Try a new adventure!
-                      </span>
-                      <span className="block font-display text-lg font-extrabold">
-                        {suggestion.title}
-                      </span>
-                    </span>
-                  </button>
-                )}
+            <div className="pp-overview pp-card">
+              <div className="pp-total">
+                <Mark name="award" />
+                {earned.length} {earned.length === 1 ? "badge" : "badges"}{" "}
+                earned
               </div>
+              <button onClick={() => setCollection(true)} className="pp-alt">
+                My badges
+                <Mark name="arrow" />
+              </button>
             </div>
+            {!active.length && suggestion && !progress[suggestion.id] && (
+              <section>
+                <h2 className="pp-section">Try a new adventure</h2>
+                <button
+                  onClick={() => {
+                    setSelected(suggestion);
+                    setFlipped(false);
+                  }}
+                  className="pp-feature pp-card"
+                >
+                  <BadgeArt id={suggestion.id} />
+                  <span>
+                    <span className="pp-feature-title">{suggestion.title}</span>
+                    <span className="pp-main">
+                      Explore badge
+                      <Mark name="arrow" />
+                    </span>
+                  </span>
+                </button>
+              </section>
+            )}
             {active.length > 0 && (
               <section className="mt-5 space-y-3">
-                <h2 className="font-display text-xl font-extrabold">
-                  My current adventure
-                </h2>
+                <h2 className="pp-section">My current adventure</h2>
                 {active.map((b) => {
                   const state = progress[b.id],
                     done = b.requirements.filter(
@@ -898,13 +906,11 @@ export default function Quest() {
                         setFlipped(false);
                         setCancelConfirm(false);
                       }}
-                      className="flex w-full items-center gap-3 rounded-3xl border-2 border-violet-300 bg-violet-50 p-3 text-left shadow-sm sm:gap-5 sm:p-4"
+                      className="pp-feature pp-card"
                     >
                       <BadgeArt id={b.id} percent={percent} />
                       <span className="min-w-0 flex-1">
-                        <span className="block font-display text-xl font-extrabold text-violet-900">
-                          {b.title}
-                        </span>
+                        <span className="pp-feature-title">{b.title}</span>
                         <span
                           className="mt-2 block h-3 overflow-hidden rounded-full bg-violet-200"
                           role="progressbar"
@@ -923,15 +929,12 @@ export default function Quest() {
                             ? "Ready for your parent!"
                             : done + " of " + total + " completed"}
                         </span>
-                        <span className="mt-2 inline-block rounded-xl bg-violet-700 px-3 py-2 text-sm font-bold text-white sm:hidden">
-                          Continue →
+                        <span className="pp-main">
+                          {state.status === "awaiting_review"
+                            ? "Open adventure"
+                            : "Continue"}
+                          <Mark name="arrow" />
                         </span>
-                      </span>
-                      <span className="hidden shrink-0 rounded-2xl bg-violet-700 px-5 py-3 font-bold text-white sm:block">
-                        {state.status === "awaiting_review"
-                          ? "Open adventure"
-                          : "Continue adventure"}{" "}
-                        →
                       </span>
                     </button>
                   );
@@ -939,24 +942,18 @@ export default function Quest() {
               </section>
             )}
             <section className="mt-5">
-              <h2 className="font-display text-2xl font-extrabold">Explore</h2>
+              <h2 className="pp-section">Explore</h2>
               <div
                 aria-label="Filter badges by category"
-                className="mt-3 flex gap-2 overflow-x-auto pb-3 [scrollbar-width:thin]"
+                className="pp-filters"
               >
                 <button
                   aria-pressed={!category}
                   onClick={() => changeCategory(null)}
-                  className={`shrink-0 rounded-full px-4 py-2 font-bold ${!category ? "bg-violet-700 text-white" : "bg-white border border-violet-200 text-violet-900"}`}
                 >
                   All
                 </button>
                 {catalog.map((g) => {
-                  const [emoji, name] = categories[g.category] ?? [
-                    "🧭",
-                    g.category,
-                  ];
-                  const art = fluentArt[emoji];
                   return (
                     <button
                       key={g.category}
@@ -968,20 +965,8 @@ export default function Quest() {
                           inline: "nearest",
                         });
                       }}
-                      className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-2 font-bold whitespace-nowrap ${category === g.category ? "bg-violet-700 text-white" : "border border-violet-200 bg-white text-violet-900"}`}
                     >
-                      {art ? (
-                        <img
-                          alt=""
-                          src={art}
-                          className="h-7 w-7 object-contain"
-                        />
-                      ) : (
-                        <span aria-hidden className="text-xl">
-                          {emoji}
-                        </span>
-                      )}
-                      {name}
+                      {categories[g.category] ?? g.category}
                     </button>
                   );
                 })}
@@ -1004,7 +989,7 @@ export default function Quest() {
                 {Array.from({ length: pages }, (_, i) => (
                   <div
                     key={(category ?? "all") + i}
-                    className="grid w-full shrink-0 snap-start grid-cols-2 content-start gap-2 p-1 sm:grid-cols-4"
+                    className="pp-catalog grid w-full shrink-0 snap-start content-start p-1"
                   >
                     {Math.abs(i - currentPage) <= 1 ? (
                       visible
@@ -1020,32 +1005,26 @@ export default function Quest() {
                 ))}
               </div>
               {pages > 1 && (
-                <div className="mt-1 flex justify-center gap-1 overflow-x-auto py-1 [scrollbar-width:none]">
-                  {Array.from({ length: pages }, (_, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      aria-label={"Page " + (i + 1)}
-                      aria-current={i === currentPage ? "page" : undefined}
-                      onClick={() =>
-                        sliderRef.current?.children[i]?.scrollIntoView({
-                          block: "nearest",
-                          inline: "start",
-                          behavior: "smooth",
-                        })
-                      }
-                      className="grid h-6 min-w-3 shrink-0 place-items-center"
-                    >
-                      <span
-                        className={
-                          "smooth-page-dot h-2 rounded-full " +
-                          (i === currentPage
-                            ? "w-6 bg-violet-600"
-                            : "w-2 bg-violet-300")
-                        }
-                      />
-                    </button>
-                  ))}
+                <div className="mt-5 flex items-center justify-center gap-6 font-bold">
+                  <button
+                    className="pp-round disabled:opacity-50"
+                    disabled={!currentPage}
+                    aria-label="Previous badges"
+                    onClick={() => showPage(currentPage - 1)}
+                  >
+                    <Mark name="back" />
+                  </button>
+                  <span aria-live="polite">
+                    {currentPage + 1} of {pages}
+                  </span>
+                  <button
+                    className="pp-round disabled:opacity-50"
+                    disabled={currentPage === pages - 1}
+                    aria-label="Next badges"
+                    onClick={() => showPage(currentPage + 1)}
+                  >
+                    <Mark name="arrow" />
+                  </button>
                 </div>
               )}
             </section>

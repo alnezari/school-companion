@@ -13,7 +13,7 @@ import type { SessionScope } from "@/lib/launch";
 import { supabase } from "@/lib/supabase/client";
 import { AdminPin } from "./AdminPin";
 import { ADMIN_COOKIE } from "@/lib/admin";
-import { kidBtn } from "./KidTop";
+import { Mark } from "./KidTop";
 
 const Mode = createContext({
   scope: null as SessionScope | null,
@@ -148,12 +148,12 @@ export function AdminLock() {
     <button
       type="button"
       disabled={!ready}
-      className={kidBtn + " !px-3 !text-base"}
+      className="pp-round"
       aria-label={unlocked ? "Lock parent access" : "Unlock parent access"}
       aria-pressed={unlocked}
       onClick={toggle}
     >
-      {unlocked ? "🔓" : "🔒"}
+      <Mark name={unlocked ? "open" : "locked"} />
     </button>
   );
 }

@@ -2,7 +2,7 @@ import { performance } from "node:perf_hooks";
 export async function profile(browser, url, history, user) {
 	console.log(browser.version());
 	for (const dwell of [0, 1200])
-		for (const target of ["My Library", "My school"])
+		for (const target of ["My Library", "My School"])
 			for (let i = 0; i < Number(process.env.SAMPLES || 5); i++) {
 				const context = await browser.newContext({
 					viewport: { width: 820, height: 1180 },

@@ -1,9 +1,8 @@
 "use client";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
-import { kidBtn } from "@/components/KidTop";
+import { Mark, KidTop } from "@/components/KidTop";
 import { enter, TAP, SMOOTH, QUICK } from "@/lib/motion";
-import Link from "next/link";
 import { currentWeek, fetchWeek } from "@/lib/school-read";
 import { supabase } from "@/lib/supabase/client";
 import { AdminLock, useAdmin } from "@/components/AdminMode";
@@ -21,18 +20,99 @@ import {
   type SchoolPlan,
 } from "@/lib/school-v2";
 
+// Stable subject names and order also identify existing sessions.
 const subjects = [
-  ["Mathematics", "🧮", "#326CC7", "#EAF1FC"],
-  ["English", "🔤", "#7953B4", "#F2EDFA"],
-  ["Arabic", "📖", "#A66B25", "#FCF1E1"],
-  ["Science", "🔬", "#25866A", "#E8F5EF"],
-  ["AI", "🤖", "#357C95", "#E8F3F8"],
-  ["Islamic Studies", "🕌", "#49834A", "#EDF5E7"],
-  ["ANOOS", "🌱", "#387C75", "#E7F3F0"],
-  ["Art", "🎨", "#AE4F80", "#FBEAF3"],
-  ["PE", "⚽", "#63758B", "#EBF0F6"],
-  ["HERO", "⭐", "#957023", "#FFF5DC"],
+  [
+    "Mathematics",
+    "M3 6.5h7M6.5 3v7m8-3.5H21M4 15l5 5m-5 0 5-5m5.5 0h7m-7 4h7",
+    "#245dc9",
+    "#e5efff",
+  ],
+  ["English", "Aa", "#7343ad", "#efe8ff"],
+  ["Arabic", "ض", "#087960", "#daf5ee"],
+  [
+    "Science",
+    "M9 3h6m-5 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M7.5 14.5h9",
+    "#08754e",
+    "#e1f5ea",
+  ],
+  [
+    "AI",
+    "M12 7V3H9M6 7h12q2 0 2 2v9q0 2-2 2H6q-2 0-2-2V9q0-2 2-2M9 12v3m6-3v3M2 12v3m20-3v3",
+    "#16678c",
+    "#e2f3fc",
+  ],
+  [
+    "Islamic Studies",
+    "M20.8 13A9 9 0 1 1 10 3a7 7 0 0 0 10.8 10M17 3v6m-3-3h6",
+    "#935414",
+    "#fff1d2",
+  ],
+  [
+    "ANOOS",
+    "M5 21h14M12 21v-5Q3 17 3 8q9 0 9 8v-4q0-9 9-9 0 9-9 9",
+    "#417831",
+    "#e8f5df",
+  ],
+  [
+    "Art",
+    "M21 12C21 4 12 1 6 5S2 20 11 21q4 0 2-3t3-3q5 1 5-3M7 12h.2M10 8h.2m5 1h.2",
+    "#ae4330",
+    "#ffebe6",
+  ],
+  [
+    "PE",
+    "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 3v9l8 4M4 16l8-4M5 6q4 0 4 7m3 5q3 0 5-3m-5-6q4 0 7-3",
+    "#23619b",
+    "#e5f0ff",
+  ],
+  [
+    "HERO",
+    "m12 3 3 6 6.5 1-4.7 4.6L18 21l-6-3.1L6 21l1.2-6.4L2.5 10 9 9Z",
+    "#935414",
+    "#fff1d8",
+  ],
 ];
+function SubjectMark({ subject: s }: { subject: string[] }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="pp-symbol"
+      style={{ color: s[2], background: s[3] }}
+    >
+      {s[1] !== "Aa" && s[1] !== "ض" ? (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d={s[1]} />
+        </svg>
+      ) : (
+        <span dir="ltr" lang={s[1] === "ض" ? "ar" : "en"}>
+          {s[1]}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function WorkMark({ name }: { name: string }) {
+  const art =
+    name === "assessment"
+      ? "quiz"
+      : name === "homework"
+        ? "homework"
+        : "lesson";
+  return (
+    <span className={"pp-work pp-" + art} aria-hidden="true">
+      <img src={"/paper/" + art + ".webp"} alt="" width="48" height="48" />
+      <SchoolIcon name={name} cls="size-6" />
+    </span>
+  );
+}
 type Item = {
   id: string;
   title: string;
@@ -261,28 +341,24 @@ export default function SchoolV2() {
   const sections = [
     {
       title: "Last week",
-      color: "#268A68",
       key: "review",
       items: work.review,
       checkable: core,
     },
     {
       title: "This week",
-      color: "#326CC7",
       key: "prepare",
       items: work.prepare,
       checkable: core,
     },
     {
       title: "Homework",
-      color: "#B77829",
       key: "homework",
       items: work.homework,
       checkable: true,
     },
     {
       title: "Quizzes & exams",
-      color: "#7953B4",
       key: "assessment",
       items: work.assessment,
       checkable: true,
@@ -299,20 +375,17 @@ export default function SchoolV2() {
   const summaryCounts = [
     {
       name: "Lessons",
-      emoji: "📚",
-      color: "text-blue",
+      mark: "prepare",
       keys: totals.filter((k) => k.startsWith("prepare:")),
     },
     {
       name: "Homework",
-      emoji: "📝",
-      color: "text-orange",
+      mark: "homework",
       keys: totals.filter((k) => k.startsWith("homework:")),
     },
     {
-      name: "Quizzes & exams",
-      emoji: "🎓",
-      color: "text-[#7953B4]",
+      name: "Quizzes",
+      mark: "assessment",
       keys: totals.filter((k) => k.startsWith("assessment:")),
     },
   ].map((s) => ({
@@ -320,6 +393,19 @@ export default function SchoolV2() {
     count: s.keys.length,
     remaining: s.keys.filter((k) => !checked.includes(k)).length,
   }));
+  const today = todayISO();
+  const due =
+    ready && !selected && !offset
+      ? coreSubjects.flatMap(([name], index) =>
+          subjectWork(items, name, start)
+            .homework.filter(
+              (i) =>
+                i.due_date === today &&
+                !checked.includes(keyFor("homework", i.id)),
+            )
+            .map((item) => ({ item, index })),
+        )
+      : [];
   const allDone = (name: string) => {
     const keys = tasksFor(name);
     return keys.length > 0 && keys.every((k) => checked.includes(k));
@@ -397,17 +483,17 @@ export default function SchoolV2() {
 
   const weekControl = (
     <div
-      className="flex min-w-0 items-center justify-center gap-1 text-sm font-semibold text-ink-2 sm:text-base"
+      className="flex min-w-0 items-center justify-center gap-4 text-sm font-semibold text-ink-2 sm:text-base"
       aria-label="School week"
     >
       {parent && (
         <button
           aria-label="Previous week"
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-white/60 disabled:opacity-25"
+          className="pp-round disabled:opacity-50"
           disabled={!ready || !hasEarlier || pending.length > 0}
           onClick={() => updateView(subject, offset - 1, true)}
         >
-          <SchoolIcon name="back" cls="h-4 w-4" />
+          <SchoolIcon name="back" cls="size-6" />
         </button>
       )}
       <motion.div
@@ -417,10 +503,10 @@ export default function SchoolV2() {
         transition={SMOOTH}
         className="flex min-w-[112px] flex-col items-center gap-0.5 text-center leading-tight"
       >
-        <span className="font-display text-lg font-extrabold tabular-nums text-ink sm:text-2xl">
+        <span className="font-display text-xl font-extrabold tabular-nums text-ink sm:text-[28px]">
           {weekNumber == null ? "School week" : `Week ${weekNumber}`}
         </span>
-        <span className="whitespace-nowrap text-xs font-medium tabular-nums text-ink-2 sm:text-sm">
+        <span className="whitespace-nowrap text-sm font-medium tabular-nums text-ink-2 sm:text-lg">
           {dateLabel}
         </span>
         {offset < 0 && (
@@ -436,60 +522,26 @@ export default function SchoolV2() {
       {parent && (
         <button
           aria-label="Next week"
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-white/60 disabled:opacity-25"
+          className="pp-round disabled:opacity-50"
           disabled={offset === 0}
           onClick={() => updateView(subject, Math.min(0, offset + 1), true)}
         >
-          <SchoolIcon name="back" cls="h-4 w-4 rotate-180" />
+          <SchoolIcon name="back" cls="size-6 rotate-180" />
         </button>
       )}
     </div>
   );
   return (
-    <main className="min-h-dvh bg-kid px-3 pb-8 pt-4 sm:px-6 lg:px-10">
-      <div className="mx-auto max-w-5xl">
-        {!selected ? (
-          <header className="relative">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h1 className="font-display text-3xl font-extrabold sm:text-4xl">
-                  MySchool 🎒
-                </h1>
-                <p className="text-base text-ink-2 sm:text-lg">
-                  Ready to learn, Taym?
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                {parentButton}
-                <Link
-                  href="/"
-                  aria-label="Home"
-                  className={kidBtn + " w-12 !px-0"}
-                >
-                  🏠
-                </Link>
-              </div>
-            </div>
-            <div className="mt-1 flex justify-center">{weekControl}</div>
-          </header>
-        ) : (
-          <header className="flex items-start justify-between gap-2">
-            <button
-              onClick={back}
-              className={kidBtn + " !px-3"}
-              aria-label="Back to subjects"
-            >
-              <SchoolIcon name="back" cls="h-6 w-6" />
-            </button>
-            <div className="min-w-0 flex-1 text-center">
-              <h1 className="font-display text-2xl font-extrabold leading-tight sm:text-4xl">
-                {selected[1]} {selected[0]}
-              </h1>
-              {weekControl}
-            </div>
-            {parentButton}
-          </header>
-        )}
+    <main className="pp pp-school">
+      <div className="pp-wrap">
+        <KidTop
+          title={selected ? selected[0] : "My School"}
+          art={selected ? <SubjectMark subject={selected} /> : "school"}
+          actions={parentButton}
+          back={selected ? back : undefined}
+          backLabel="Back to subjects"
+        />
+        {weekControl}
         {error && (
           <div
             role="alert"
@@ -506,142 +558,117 @@ export default function SchoolV2() {
         )}
         {ready &&
           (!selected ? (
-            <div className="mt-3 space-y-3">
-              <div className="rounded-3xl bg-white p-2.5 shadow-sm sm:p-4">
-                <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                  {summaryCounts.map((s) => (
-                    <div
-                      key={s.name}
-                      className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl bg-white py-2 text-center sm:flex-row sm:gap-3 sm:py-3"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="shrink-0 text-3xl sm:text-4xl lg:text-5xl"
-                      >
-                        {s.emoji}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-baseline justify-center gap-1 whitespace-nowrap">
-                          <span
-                            className={
-                              "font-display text-2xl font-extrabold tabular-nums sm:text-4xl " +
-                              s.color
-                            }
-                          >
-                            {s.remaining}
-                          </span>
-                          <span className="text-xs font-semibold text-ink-2/70 sm:text-base">
-                            / {s.count}
-                          </span>
-                        </div>
-                        <span className="block text-xs font-semibold text-ink-2 sm:text-sm">
-                          {s.name}
-                        </span>
-                      </div>
+            <div className="mt-5 sm:mt-7">
+              <div className="pp-card pp-counts">
+                {summaryCounts.map((s) => (
+                  <div key={s.name}>
+                    <WorkMark name={s.mark} />
+                    <div>
+                      <b>
+                        {s.remaining}
+                        <small> / {s.count}</small>
+                      </b>
+                      <span>{s.name} left</span>
                     </div>
-                  ))}
-                </div>
-                <div className="my-2.5 border-t border-line/50 sm:my-3" />
-                <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                  {subjects.slice(0, 6).map((s, i) => {
-                    const keys = tasksFor(s[0]),
-                      pct = keys.length
-                        ? Math.round(
-                            (100 *
-                              keys.filter((k) => checked.includes(k)).length) /
-                              keys.length,
-                          )
-                        : 0;
-                    const work = subjectWork(items, s[0], start);
-                    return (
-                      <motion.button
-                        data-motion-press
-                        key={s[0]}
-                        {...enter(i)}
-                        whileTap={TAP}
-                        onClick={() => openSubject(i)}
-                        style={{ backgroundColor: s[3], color: s[2] }}
-                        className="relative flex min-h-32 min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl px-1 pb-2.5 pt-5 text-center shadow-sm sm:min-h-36 sm:p-4"
-                      >
-                        <span className="absolute right-1.5 top-1.5 sm:right-2 sm:top-2">
-                          <ProgressRing value={pct} />
-                        </span>
-                        <span className="text-4xl sm:text-5xl">{s[1]}</span>
-                        <span className="font-display text-sm font-extrabold leading-tight sm:text-xl">
-                          {s[0]}
-                        </span>
-                        <div className="mt-0.5 flex w-full min-w-0 items-center justify-center gap-0.5 sm:gap-1.5">
-                          {[
-                            {
-                              name: "Lessons",
-                              icon: "prepare",
-                              count: work.prepare.length,
-                            },
-                            {
-                              name: "Homework",
-                              icon: "homework",
-                              count: work.homework.length,
-                            },
-                            {
-                              name: "Quizzes & exams",
-                              icon: "assessment",
-                              count: work.assessment.length,
-                            },
-                          ].map((c) => (
-                            <span
-                              key={c.name}
-                              title={c.name + ": " + c.count}
-                              aria-label={c.name + ": " + c.count}
-                              className="inline-flex min-w-0 shrink-0 items-center justify-center gap-0.5 rounded-full bg-white/80 px-[4px] py-1 text-[10px] font-medium leading-none tabular-nums sm:gap-1 sm:px-2 sm:text-sm"
-                            >
-                              <SchoolIcon
-                                name={c.icon}
-                                cls="h-3 w-3 sm:h-4 sm:w-4"
-                              />
-                              {c.count}
-                            </span>
-                          ))}
-                        </div>
-                      </motion.button>
-                    );
-                  })}
-                </div>
+                  </div>
+                ))}
               </div>
-              <div className="rounded-3xl bg-white p-2.5 shadow-sm sm:p-4">
-                <div className="grid grid-cols-4 gap-2 sm:gap-3">
-                  {subjects.slice(6).map((s, j) => (
+              {due.length > 0 && (
+                <button
+                  className="pp-card pp-due"
+                  onClick={() => openSubject(due[0].index)}
+                >
+                  <WorkMark name="homework" />
+                  <span className="min-w-0">
+                    <strong>
+                      Due today
+                      {due.length > 1 ? " · " + due.length + " left" : ""}
+                    </strong>
+                    <span dir="auto" className="line-clamp-2">
+                      {itemPresentation(due[0].item).title}
+                    </span>
+                  </span>
+                  <span className="pp-main">
+                    Open
+                    <Mark name="arrow" />
+                  </span>
+                </button>
+              )}
+              <h2 className="pp-section">My subjects</h2>
+              <div className="pp-grid">
+                {coreSubjects.map((s, i) => {
+                  const keys = tasksFor(s[0]),
+                    left = keys.filter((k) => !checked.includes(k)).length;
+                  const pct = keys.length
+                    ? Math.round((100 * (keys.length - left)) / keys.length)
+                    : 0;
+                  const sw = subjectWork(items, s[0], start);
+                  const detail =
+                    sw.prepare.length +
+                    " lessons, " +
+                    sw.homework.length +
+                    " homework, " +
+                    sw.assessment.length +
+                    " quizzes";
+                  return (
                     <motion.button
                       data-motion-press
                       key={s[0]}
-                      {...enter(j + 6)}
+                      {...enter(i)}
                       whileTap={TAP}
-                      onClick={() => openSubject(j + 6)}
-                      style={{ backgroundColor: s[3], color: s[2] }}
-                      className="flex min-h-32 min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl px-1 py-2 text-center shadow-sm sm:min-h-36"
+                      onClick={() => openSubject(i)}
+                      className="pp-card pp-subject"
+                      title={detail}
+                      aria-description={detail}
                     >
-                      <span className="text-3xl sm:text-5xl">{s[1]}</span>
-                      <span className="font-display text-xs font-extrabold leading-tight sm:text-xl">
-                        {s[0]}
+                      <span className="absolute end-3 top-3 sm:end-5 sm:top-5">
+                        <ProgressRing value={pct} />
                       </span>
+                      <SubjectMark subject={s} />
+                      <span>{s[0]}</span>
+                      <small
+                        className={pct === 100 ? "text-green" : "text-ink-2"}
+                      >
+                        {!keys.length
+                          ? "No tasks"
+                          : left
+                            ? left + " left"
+                            : "Done"}
+                      </small>
                     </motion.button>
-                  ))}
-                </div>
+                  );
+                })}
+              </div>
+              <div className="pp-card pp-more">
+                {subjects.slice(6).map((s, i) => (
+                  <motion.button
+                    data-motion-press
+                    key={s[0]}
+                    {...enter(i + 6)}
+                    whileTap={TAP}
+                    onClick={() => openSubject(i + 6)}
+                    className="pp-subject"
+                  >
+                    <SubjectMark subject={s} />
+                    <span>{s[0]}</span>
+                  </motion.button>
+                ))}
               </div>
             </div>
           ) : (
             <>
               {total > 0 && (
-                <div className="mx-auto mt-4 flex max-w-2xl items-center gap-3 px-2 sm:px-4">
+                <div className="pp-progress">
                   <div
                     role="progressbar"
                     aria-label="Study progress"
                     aria-valuenow={total ? Math.round((done / total) * 100) : 0}
                     aria-valuemin={0}
                     aria-valuemax={100}
-                    className="h-2.5 flex-1 overflow-hidden rounded-full bg-green-soft"
+                    className="h-3 flex-1 overflow-hidden rounded-full bg-accent-soft"
                   >
                     <motion.div
-                      className="h-full rounded-full bg-green"
+                      className="h-full rounded-full bg-accent"
                       initial={false}
                       animate={{
                         width: (total ? (100 * done) / total : 0) + "%",
@@ -649,12 +676,12 @@ export default function SchoolV2() {
                       transition={reduced ? { duration: 0 } : SMOOTH}
                     />
                   </div>
-                  <strong className="min-w-10 text-end font-display text-base font-extrabold tabular-nums text-green">
+                  <strong className="min-w-10 text-end font-display text-base font-extrabold tabular-nums text-accent">
                     {total ? Math.round((done / total) * 100) : 0}%
                   </strong>
                 </div>
               )}
-              <div className="mt-4 grid gap-3">
+              <div className="mt-6 grid gap-4">
                 {sections.map((s, index) => {
                   const count = s.items.filter((i) =>
                       checked.includes(keyFor(s.key, i.id)),
@@ -667,21 +694,13 @@ export default function SchoolV2() {
                     <motion.section
                       {...enter(index)}
                       key={s.key}
-                      className="overflow-hidden rounded-3xl bg-white p-4 shadow-sm sm:p-5"
+                      className="pp-card pp-group"
                     >
                       <div key="header" className="flex items-center gap-2">
-                        <div className="flex min-w-0 flex-1 items-center gap-3">
-                          <span
-                            className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl"
-                            style={{
-                              background: s.color + "15",
-                              color: s.color,
-                            }}
-                          >
-                            <SchoolIcon name={s.key} cls="h-7 w-7" />
-                          </span>
+                        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
+                          <WorkMark name={s.key} />
                           <div className="min-w-0 flex-1">
-                            <h2 className="font-display text-2xl font-extrabold">
+                            <h2 className="font-display text-lg font-extrabold sm:text-2xl">
                               {s.title}
                             </h2>
                           </div>
@@ -703,7 +722,7 @@ export default function SchoolV2() {
                                   s.title
                                 }
                                 className={
-                                  "grid h-10 w-10 shrink-0 place-items-center rounded-full disabled:opacity-40 " +
+                                  "grid size-12 shrink-0 place-items-center rounded-full disabled:opacity-40 " +
                                   (complete
                                     ? "text-green bg-green-soft"
                                     : "text-ink-2 hover:bg-paper")
@@ -715,7 +734,7 @@ export default function SchoolV2() {
                           {s.checkable && (
                             <span
                               className={
-                                "min-w-[52px] shrink-0 rounded-full px-2.5 py-1 text-center font-display text-base font-semibold tabular-nums " +
+                                "min-w-10 shrink-0 rounded-full px-1.5 py-1 text-center font-display text-base font-semibold tabular-nums " +
                                 (complete
                                   ? "bg-green-soft text-green"
                                   : "bg-paper text-ink-2")
@@ -729,8 +748,7 @@ export default function SchoolV2() {
                       {s.items.length > 0 && (
                         <div
                           key="items"
-                          className="mt-3 divide-y divide-black/5 rounded-2xl px-3 sm:px-4"
-                          style={{ background: s.color + "0B" }}
+                          className="mt-2 divide-y divide-line border-t border-line"
                         >
                           {s.items.map((i) => {
                             const key = keyFor(s.key, i.id),
@@ -787,15 +805,15 @@ export default function SchoolV2() {
                                           void toggleTask(s.key, i.id)
                                         }
                                         className={
-                                          "mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 transition-colors sm:h-9 sm:w-9 " +
+                                          "pp-check grid size-12 shrink-0 place-items-center rounded-full transition-colors " +
                                           (complete
-                                            ? "border-green bg-green text-white"
-                                            : "border-line bg-white text-transparent")
+                                            ? "text-white"
+                                            : "text-transparent")
                                         }
                                       >
                                         <span
                                           className={
-                                            "smooth-check inline-grid place-items-center " +
+                                            "smooth-check relative inline-grid place-items-center " +
                                             (complete
                                               ? "scale-100 opacity-100"
                                               : "scale-75 opacity-0")
@@ -906,14 +924,10 @@ export default function SchoolV2() {
                                     setNote(i);
                                   }}
                                   className={
-                                    "relative grid shrink-0 place-items-center rounded-full bg-white/90 text-ink-2 " +
-                                    (complete ? "h-8 w-8" : "h-10 w-10")
+                                    "relative grid size-12 shrink-0 place-items-center rounded-full text-ink-2"
                                   }
                                 >
-                                  <SchoolIcon
-                                    name="notes"
-                                    cls={complete ? "h-4 w-4" : "h-5 w-5"}
-                                  />
+                                  <SchoolIcon name="notes" cls="size-6" />
                                   {parent && needsReview(i) && (
                                     <span
                                       title="Source needs review"
@@ -971,8 +985,8 @@ export default function SchoolV2() {
                 </section>
               )}
 
-              <div className="mt-5 grid grid-cols-1 items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
-                <div className="flex min-w-0 justify-center sm:col-start-2">
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0">
                   <motion.button
                     data-motion-press
                     whileTap={TAP}
@@ -982,12 +996,13 @@ export default function SchoolV2() {
                     }
                     className={
                       primary +
-                      " w-auto min-w-[148px] max-w-full !px-6 !text-lg sm:!px-8 sm:!text-xl " +
-                      (!allChecked || offset !== 0
-                        ? "!bg-[#52636C] !text-white"
-                        : "")
+                      " w-auto max-w-full sm:!text-xl " +
+                      (!allChecked || offset !== 0 ? "pp-alt" : "")
                     }
                   >
+                    {!allChecked && total > 0 && offset === 0 && (
+                      <Mark name="pause" />
+                    )}
                     {offset !== 0 || !total
                       ? "Back"
                       : subject !== null && subjectComplete(subject)
@@ -998,7 +1013,7 @@ export default function SchoolV2() {
                   </motion.button>
                 </div>
                 <div
-                  className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2"
+                  className="flex shrink-0 items-center justify-end gap-2"
                   aria-label="Weekly plan attachments"
                 >
                   {[previousPlan, currentPlan].map((plan, index) => (
@@ -1133,7 +1148,7 @@ export default function SchoolV2() {
   );
 }
 const attachmentClass =
-  "inline-grid h-10 w-10 sm:h-11 sm:w-11 shrink-0 place-items-center rounded-full border border-line bg-white text-xs font-bold text-ink-2 shadow-sm";
+  "inline-grid size-12 shrink-0 place-items-center rounded-full border border-line bg-white text-xs font-bold text-ink-2 shadow-sm";
 function WeekAttachment({
   plan,
   week,
@@ -1195,7 +1210,7 @@ function SchoolIcon({ name, cls }: { name: string; cls: string }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth="1.65"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={cls}
@@ -1224,7 +1239,7 @@ function ProgressRing({ value }: { value: number }) {
     <span
       role="img"
       aria-label={value + " percent complete"}
-      className="block h-7 w-7 sm:h-8 sm:w-8"
+      className="block size-5 sm:size-7"
     >
       <svg viewBox="0 0 32 32" className="h-full w-full" aria-hidden="true">
         <circle

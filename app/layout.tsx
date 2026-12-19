@@ -6,6 +6,7 @@ import "@fontsource/ibm-plex-sans-arabic/400.css";
 import "@fontsource/ibm-plex-sans-arabic/500.css";
 import "@fontsource/ibm-plex-sans-arabic/600.css";
 import "./globals.css";
+import "./paper.css";
 import { AdminMode } from "@/components/AdminMode";
 import { MotionProvider } from "@/components/MotionProvider";
 
