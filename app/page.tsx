@@ -10,7 +10,7 @@ import { t } from "@/lib/i18n";
 import { AdminLock, useAdmin } from "@/components/AdminMode";
 import { TAP, enter } from "@/lib/motion";
 
-import { Mark } from "@/components/KidTop";
+import { Mark, LanguageSwitch } from "@/components/KidTop";
 import { TZ } from "@/lib/schedule";
 import { useEffect, useState } from "react";
 
@@ -65,6 +65,7 @@ export default function Launcher() {
       <div className="pp-wrap">
         <motion.header {...enter(0)} className="pp-hero">
           <div className="pp-date">{date}</div>
+          <LanguageSwitch />
           <AdminLock />
           <h1 data-greeting>{ar ? "أهلًا، تيم!" : "Hi, Taym!"}</h1>
           <p>{ar ? "إلى أين اليوم؟" : "Where to today?"}</p>

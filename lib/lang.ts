@@ -1,25 +1,45 @@
 "use client";
-import { useLayoutEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import type { Lang } from "./i18n";
 
 const KEY = "lang";
-export function useLang(): [Lang, (l: Lang) => void] {
-  const [lang, setLangState] = useState<Lang>("en");
-  useLayoutEffect(() => {
+let current: Lang = "en";
+const listeners = new Set<() => void>();
+function apply(value: Lang) {
+  current = value;
+  document.documentElement.lang = value;
+  document.documentElement.dir = value === "ar" ? "rtl" : "ltr";
+  for (const listener of listeners) listener();
+}
+function select(value: Lang) {
+  apply(value);
+  try {
+    localStorage.setItem(KEY, value);
+  } catch {}
+}
+function storage(e: StorageEvent) {
+  if (e.key === KEY || e.key === null) apply(e.newValue === "ar" ? "ar" : "en");
+}
+function subscribe(fn: () => void) {
+  if (!listeners.size) {
+    window.addEventListener("storage", storage);
     try {
-      const saved = localStorage.getItem(KEY);
-      if (saved === "en" || saved === "ar") setLangState(saved);
-    } catch {}
-  }, []);
-  useLayoutEffect(() => {
-    document.documentElement.lang = lang;
-    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-  }, [lang]);
-  const setLang = (l: Lang) => {
-    setLangState(l);
-    try {
-      localStorage.setItem(KEY, l);
-    } catch {}
+      apply(localStorage.getItem(KEY) === "ar" ? "ar" : "en");
+    } catch {
+      apply(current);
+    }
+  }
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+    if (!listeners.size) window.removeEventListener("storage", storage);
   };
-  return [lang, setLang];
+}
+export function useLang(): [Lang, (l: Lang) => void] {
+  const lang = useSyncExternalStore(
+    subscribe,
+    () => current,
+    (): Lang => "en",
+  );
+  return [lang, select];
 }

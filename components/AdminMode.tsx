@@ -1,4 +1,5 @@
 "use client";
+import { useLang } from "@/lib/lang";
 import {
   Fragment,
   createContext,
@@ -143,13 +144,22 @@ export function AdminMode({ children }: { children: ReactNode }) {
   );
 }
 export function AdminLock() {
+  const ar = useLang()[0] === "ar";
   const { unlocked, toggle, ready } = useAdmin();
   return (
     <button
       type="button"
       disabled={!ready}
       className="pp-round"
-      aria-label={unlocked ? "Lock parent access" : "Unlock parent access"}
+      aria-label={
+        ar
+          ? unlocked
+            ? "قفل وضع الوالدين"
+            : "فتح وضع الوالدين"
+          : unlocked
+            ? "Lock parent access"
+            : "Unlock parent access"
+      }
       aria-pressed={unlocked}
       onClick={toggle}
     >

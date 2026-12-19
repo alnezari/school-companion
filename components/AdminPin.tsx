@@ -1,4 +1,5 @@
 "use client";
+import { useLang } from "@/lib/lang";
 import { useEffect, useRef, useState } from "react";
 import { pinVerifier } from "@/lib/admin";
 
@@ -19,6 +20,8 @@ export function AdminPin({
   close: () => void;
   unlock: () => void;
 }) {
+  const ar = useLang()[0] === "ar";
+  const tr = (en: string, arabic: string) => (ar ? arabic : en);
   const dialog = useRef<HTMLDialogElement>(null);
   const key = "taym.admin-pin.v1." + user;
   const [saved] = useState(() => readPin(key));
@@ -29,9 +32,9 @@ export function AdminPin({
   const title =
     saved === null
       ? first
-        ? "Confirm PIN"
-        : "Set a 4-digit PIN"
-      : "Enter PIN";
+        ? tr("Confirm PIN", "أكّد الرمز")
+        : tr("Set a 4-digit PIN", "اختر رمزًا من 4 أرقام")
+      : tr("Enter PIN", "أدخل الرمز");
 
   useEffect(() => {
     const el = dialog.current;
@@ -57,7 +60,12 @@ export function AdminPin({
     if (saved === null && pin !== first) {
       setFirst("");
       setDigits("");
-      setMessage("PINs didn’t match. Start again.");
+      setMessage(
+        tr(
+          "PINs didn’t match. Start again.",
+          "الرمزان غير متطابقين. حاول من جديد.",
+        ),
+      );
       return;
     }
     setBusy(true);
@@ -65,12 +73,19 @@ export function AdminPin({
       const verifier = await pinVerifier(pin, saved?.split(".")[0]);
       if (!dialog.current?.open) return;
       if (readPin(key) !== saved) {
-        setMessage("PIN changed. Close and reopen.");
+        setMessage(
+          tr(
+            "PIN changed. Close and reopen.",
+            "تغيّر الرمز. أغلق النافذة وافتحها مجددًا.",
+          ),
+        );
         return;
       }
       if (saved === null) localStorage.setItem(key, verifier);
       else if (saved !== verifier) {
-        setMessage("Incorrect PIN. Try again.");
+        setMessage(
+          tr("Incorrect PIN. Try again.", "الرمز غير صحيح. حاول مرة أخرى."),
+        );
         return;
       }
       unlock();
@@ -120,7 +135,11 @@ export function AdminPin({
       <div
         className="my-2 flex justify-center gap-4"
         role="status"
-        aria-label={digits.length + " of 4 digits entered"}
+        aria-label={
+          ar
+            ? "أدخلت " + digits.length + " من 4 أرقام"
+            : digits.length + " of 4 digits entered"
+        }
       >
         {[0, 1, 2, 3].map((i) => (
           <span
@@ -139,15 +158,15 @@ export function AdminPin({
         }
       >
         {saved === undefined
-          ? "Device storage is unavailable."
+          ? tr("Device storage is unavailable.", "تعذّر الحفظ على الجهاز.")
           : message ||
             (saved === null
               ? first
-                ? "Enter the same PIN again."
-                : "For this device only"
+                ? tr("Enter the same PIN again.", "أدخل الرمز نفسه مرة أخرى.")
+                : tr("For this device only", "لهذا الجهاز فقط")
               : "")}
       </p>
-      <div className="grid grid-cols-3 gap-2">
+      <div dir="ltr" className="grid grid-cols-3 gap-2">
         {[
           "1",
           "2",
@@ -165,7 +184,13 @@ export function AdminPin({
           <button
             key={n}
             type="button"
-            aria-label={n}
+            aria-label={
+              ar && n === "Backspace"
+                ? "مسح"
+                : ar && n === "Cancel"
+                  ? "إلغاء"
+                  : n
+            }
             disabled={n !== "Cancel" && (busy || saved === undefined)}
             className={
               "h-[clamp(2.75rem,13dvh,3.5rem)] touch-manipulation rounded-2xl font-display font-extrabold active:bg-accent-soft " +
@@ -173,7 +198,7 @@ export function AdminPin({
             }
             onClick={() => (n === "Cancel" ? close() : void press(n))}
           >
-            {n === "Backspace" ? "⌫" : n}
+            {n === "Backspace" ? "⌫" : ar && n === "Cancel" ? "إلغاء" : n}
           </button>
         ))}
       </div>

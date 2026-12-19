@@ -110,6 +110,17 @@ const api = createServer(async (req, res) => {
 				userId: user.id,
 				items: [
 					{
+						id: "kit",
+						subject: "Art",
+						kind: "material",
+						title: "Supplies",
+						notes: "Materials: Glue stick",
+						meta: "",
+						week_start: start,
+						summary: "",
+						work_dates: [],
+					},
+					{
 						id: "test",
 						title: "Fixture Lesson",
 						week_start: start,
@@ -529,6 +540,16 @@ try {
 		await visible("20–24 Dec");
 		await checkLayout("tablet school");
 		await tabletLayout("School");
+		const flip = async () => page.locator(".pp-lang").tap();
+		const bag = page.locator(".pp-pack");
+		assert.match(await bag.innerText(), /Glue stick/);
+		assert.equal(await bag.locator("button").count(), 0);
+		await flip();
+		await visible("مدرستي");
+		await visible("الرياضيات");
+		await checkLayout("Arabic School");
+		await flip();
+		await visible("My School");
 		assert.equal(await page.locator(".pp-subject").count(), 10);
 		assert.equal(await page.locator(".pp-subject img").count(), 0);
 		assert.equal(await page.locator(".pp-counts img:visible").count(), 3);
@@ -540,6 +561,7 @@ try {
 		await page.getByText("Mathematics", { exact: true }).click();
 		await button("Previous week").click();
 		await visible("Week 16");
+		assert.equal(await bag.count(), 0);
 		await button("Next week").click();
 		await visible("Week 17");
 		await context.setOffline(true);
@@ -594,6 +616,12 @@ try {
 		assert.match(shelfTitles[1], /New Books/);
 		assert.match(shelfTitles[2], /Finished Books/);
 		await tabletLayout("Library");
+		assert.equal(await page.locator(".pp-read .pp-pilot-read").count(), 1);
+		await flip();
+		await visible("مكتبتي");
+		await checkLayout("Arabic Library");
+		await flip();
+		await visible("My Library");
 		// Paging one row must not move another row or scroll the whole page.
 		for (const row of await page.locator(".pp-shelf").all()) {
 			const track = row.locator(".pp-track");
@@ -687,6 +715,13 @@ try {
 		await visible("Explore");
 		await checkLayout("quest");
 		await tabletLayout("Quest");
+		await page.locator(".pp-pilot-search").waitFor();
+		await flip();
+		await visible("استكشف");
+		await visible("المجموعة الشمسية");
+		await checkLayout("Arabic Quest");
+		await flip();
+		await visible("Explore");
 		assert.equal(await page.locator(".pp-filters img").count(), 0);
 		await page
 			.getByRole("button", { name: /Solar System, 0/ })
@@ -706,6 +741,14 @@ try {
 		await visible("Explore");
 		await page.locator("input[type=checkbox]:checked").first().waitFor();
 		await button("Close badge").click();
+		await page.locator(".pp-pilot-map").waitFor();
+		assert.match(
+			await page.locator(".pp-next").innerText(),
+			/eight labeled planet cards/,
+		);
+		await flip();
+		await page.locator(".pp-next").filter({ hasText: "بطاقات" }).waitFor();
+		await flip();
 		const other = await context.newPage();
 		await other.goto(url);
 		await other.getByRole("button", { name: "Lock parent access" }).click();
@@ -722,7 +765,8 @@ try {
 		await page.goto(url);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.emulateMedia({ reducedMotion: "reduce" });
-		await page.evaluate(() => localStorage.setItem("lang", "ar"));
+		await flip();
+		await visible("أهلًا، تيم!");
 		await page.reload();
 		await visible("أهلًا، تيم!");
 		await checkLayout("rtl home");
@@ -738,9 +782,11 @@ try {
 			),
 		);
 		await page.reload();
-		await button("Unlock parent access").tap();
-		await visible("Set a 4-digit PIN");
-		await button("Cancel").tap();
+		await button("فتح وضع الوالدين").tap();
+		await visible("اختر رمزًا من 4 أرقام");
+		await button("إلغاء").tap();
+		await flip();
+		await visible("Hi, Taym!");
 		assert.deepEqual(errors, []);
 		console.log("PASS Quest start, mission, relock, history");
 	}
