@@ -19,6 +19,17 @@ async function json(url: string) {
     return null;
   }
 }
+function synopsis(value: unknown) {
+  if (typeof value !== "string") return;
+  const text = value
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!text || /[<>]|https?:|www\./i.test(text)) return;
+  if (text.length <= 240) return text;
+  return text.slice(0, 240).replace(/\s*\S+$/, "") + "…";
+}
+
 function isbn10(isbn: string) {
   if (!isbn.startsWith("978")) return "";
   const base = isbn.slice(3, 12);
@@ -143,6 +154,9 @@ export async function POST(req: Request) {
     return NextResponse.json({
       match: {
         title: edition?.title || exact?.title || v?.title || d?.title,
+        // Only reuse the description of an ISBN match from the existing lookup.
+        // Return plain text and reject links or markup that cannot be displayed.
+        description: isbn ? synopsis(v?.description) : undefined,
         authors,
         subjects: [
           ...new Set([

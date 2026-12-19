@@ -13,6 +13,8 @@ export type Match = {
   enjoyment?: number;
   difficulty?: string;
   frontPhoto?: boolean;
+  readingStarted?: boolean;
+  description?: string;
 };
 export async function lookupBook(
   title: string,

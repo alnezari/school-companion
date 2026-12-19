@@ -189,6 +189,7 @@ const api = createServer(async (req, res) => {
 							...book,
 							id: "2",
 							title: "Catalog book",
+							current_page: 0,
 							lookup_status: "matched",
 							metadata: { coverId: 25, googleId: "sample" },
 							cover_path: "",
@@ -197,8 +198,34 @@ const api = createServer(async (req, res) => {
 							...book,
 							id: "3",
 							title: "Unavailable cover",
+							current_page: 30,
+							completed_at: "2026-11-01",
 							metadata: { coverId: 26 },
 							cover_path: "",
+						},
+						...Array.from({ length: 5 }, (_, i) => ({
+							...book,
+							id: "new" + i,
+							title: "New sample " + i,
+							current_page: 0,
+							cover_path: "",
+							metadata: {},
+						})),
+						...Array.from({ length: 5 }, (_, i) => ({
+							...book,
+							id: "done" + i,
+							title: "Finished sample " + i,
+							current_page: 30,
+							completed_at: "2026-10-01",
+							cover_path: "",
+							metadata: { difficulty: "easy" },
+						})),
+						{
+							...book,
+							id: "second",
+							title: "Second read",
+							cover_path: "",
+							metadata: {},
 						},
 					];
 			break;
@@ -293,6 +320,40 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("response", (r) => {
 	if (r.status() >= 400) console.log("Fixture response", r.status());
 });
+async function tabletFit(label) {
+	await page.setViewportSize({ width: 1180, height: 796 });
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise((resolve) =>
+			requestAnimationFrame(() => requestAnimationFrame(resolve)),
+		);
+	});
+	await checkLayout(label);
+	const height = await page.evaluate(
+		() => document.documentElement.scrollHeight,
+	);
+	assert(height <= 796, label + " needs " + height + "px in landscape");
+	const strip = page.locator(".pp-overview,.pp-counts").first();
+	if (await strip.count()) {
+		await page.waitForFunction(
+			() =>
+				getComputedStyle(document.querySelector(".pp-overview,.pp-counts"))
+					.opacity === "1",
+		);
+		const box = await strip.boundingBox();
+		assert(
+			Math.abs(box.y - 93) < 2 && Math.abs(box.height - 80) < 2,
+			label + " overview alignment",
+		);
+		assert.equal(
+			await page
+				.locator(".pp-head a svg")
+				.evaluate((el) => getComputedStyle(el).backgroundImage),
+			"none",
+		);
+	}
+	await page.setViewportSize({ width: 820, height: 1180 });
+}
 async function checkLayout(label) {
 	const { overflow, undersized } = await page.evaluate(() => ({
 		overflow: document.documentElement.scrollWidth > innerWidth,
@@ -408,6 +469,7 @@ try {
 		await unlock(true);
 		assert.equal(history.length, lockBegin);
 		await visible("My Quest");
+		await tabletFit("Home");
 		await context.setOffline(false);
 		await page.getByText("My School", { exact: true }).click();
 		await visible("Loading school plans…");
@@ -423,6 +485,7 @@ try {
 		await visible("Week 17");
 		await visible("20–24 Dec");
 		await checkLayout("tablet school");
+		await tabletFit("School");
 		assert.equal(await page.locator(".pp-subject").count(), 10);
 		assert.equal(await page.locator(".pp-subject img").count(), 0);
 		assert.equal(await page.locator(".pp-counts img:visible").count(), 3);
@@ -485,7 +548,39 @@ try {
 		await checkLayout("library");
 		const shelfTitles = await page.locator(".pp-section").allTextContents();
 		assert.match(shelfTitles[0], /Currently Reading/);
-		assert.match(shelfTitles[1], /Finished Books/);
+		assert.match(shelfTitles[1], /New Books/);
+		assert.match(shelfTitles[2], /Finished Books/);
+		await tabletFit("Library");
+		// Paging one row must not move another row or scroll the whole page.
+		for (const row of await page.locator(".pp-shelf").all()) {
+			const track = row.locator(".pp-track");
+			const horizontal = await track.evaluate(
+				(el) =>
+					el.scrollWidth > el.clientWidth &&
+					el.scrollHeight <= el.clientHeight + 1,
+			);
+			assert(horizontal, "single-row book track");
+			await row.getByRole("button", { name: "Next", exact: true }).tap();
+			await row.getByText("2 / 2").waitFor();
+			await row.getByRole("button", { name: "Previous", exact: true }).tap();
+			await row.getByText("1 / 2").waitFor();
+		}
+		const fresh = page.getByRole("region", { name: "New Books" });
+		assert.equal(
+			await fresh
+				.locator('[role="progressbar"], [aria-label="Completed"]')
+				.count(),
+			0,
+		);
+		const finished = page.getByRole("region", { name: "Finished Books" });
+		const ribbon = await finished.getByLabel("Completed").first().boundingBox();
+		const cover = await finished.locator("button > div").first().boundingBox();
+		assert(ribbon.y <= cover.y && ribbon.x < cover.x + cover.width / 3);
+		await page.getByText("Finished sample 0", { exact: true }).click();
+		const badge = page.getByText("Easy", { exact: true });
+		await badge.waitFor();
+		assert(await badge.evaluate((el) => el.parentElement.offsetWidth >= 80));
+		await button("Close book").click();
 		assert.equal(
 			await page.getByRole("img", { name: "Fixture Book" }).count(),
 			0,

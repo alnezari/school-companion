@@ -83,12 +83,16 @@ export async function bookApi(req, res, path) {
 		return reply({}, 201);
 	}
 	if (req.method === "PATCH") {
-		assert(req.url.includes("revision=eq.0"));
-		added = { ...added, ...(await new Response(req).json()), revision: 1 };
+		assert(req.url.includes("revision=eq." + added.revision));
+		added = {
+			...added,
+			...(await new Response(req).json()),
+			revision: added.revision + 1,
+		};
 		return reply([{ id: added.id }]);
 	}
 	if (req.method === "DELETE") {
-		assert(req.url.includes("revision=eq.1"));
+		assert(req.url.includes("revision=eq.2"));
 		const id = added.id;
 		added = null;
 		return reply([{ id }]);
@@ -125,7 +129,14 @@ export async function bookFlow(page, button, visible) {
 		assert.equal(route.request().postDataJSON().isbn, "9780306406157");
 		return route.fulfill({
 			json: {
-				match: { title: "Sample", pages: 20, authors: [], subjects: [] },
+				match: {
+					title: "Sample",
+					isbn: "9780306406157",
+					description: "A flight to the moon.",
+					pages: 20,
+					authors: [],
+					subjects: [],
+				},
 			},
 		});
 	});
@@ -143,6 +154,19 @@ export async function bookFlow(page, button, visible) {
 	assert.equal(ids[0], ids[1]);
 	assert.equal(store.size, 1);
 	await page.getByText("Sample", { exact: true }).first().click();
+	const dialog = page.getByRole("dialog");
+	assert.equal(await dialog.getByRole("slider").count(), 0);
+	assert.equal(await dialog.getByLabel("Pages read").count(), 0);
+	await visible("A flight to the moon.");
+	await button("Flip book cover").click();
+	await button("Start reading").click();
+	const reading = page.getByRole("region", { name: "Currently Reading" });
+	await reading.getByText("Sample", { exact: true }).waitFor();
+	assert.equal(added.current_page, 0);
+	assert.equal(added.metadata.readingStarted, true);
+	await page.reload();
+	await reading.getByText("Sample", { exact: true }).click();
+	await dialog.getByRole("slider").waitFor();
 	await button("Edit book").click();
 	await inputs.first().setInputFiles(await image("green"));
 	await button("Save changes").click();
