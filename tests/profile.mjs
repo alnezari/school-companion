@@ -32,7 +32,7 @@ export async function profile(browser, url, history, user) {
 					history.length = 0;
 					const start = performance.now();
 					await page.locator("form button").first().click();
-					const tile = page.getByText(target, { exact: true });
+					const tile = page.getByRole("button", { name: target });
 					await tile.waitFor();
 					const home = Math.round(performance.now() - start);
 					if (dwell) await page.waitForTimeout(dwell);
