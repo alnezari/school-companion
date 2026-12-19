@@ -4,6 +4,7 @@ import { sameOrigin } from "../lib/request";
 import { recentRead } from "../lib/launch";
 import { pinVerifier } from "../lib/admin";
 import { validISBN } from "../lib/book-recognition";
+import { firstShelves } from "../lib/shelf";
 import catalog from "../lib/quest/catalog.json";
 import { fluentArt } from "../lib/quest/artwork";
 import { existsSync } from "node:fs";
@@ -95,4 +96,43 @@ test("refresh joins pending reads, a boundary or mutation starts a new generatio
   assert.equal(await latest, 3);
   assert.equal(await cache.read(scope), 3);
   assert.equal(i, 3);
+});
+
+test("a returned book stays new until progress is saved, even with the old start flag", () => {
+  const book = {
+    id: "returned",
+    title: "Fixture book",
+    revision: 2,
+    started_at: "2026-01-01",
+    cover_path: "",
+    metadata: {
+      title: "Fixture book",
+      authors: [],
+      subjects: [],
+      readingStarted: true,
+    },
+    current_page: 0,
+    total_pages: 30,
+    completed_at: null,
+  };
+  const partial = { ...book, id: "partial", current_page: 1 };
+  const finished = {
+    ...book,
+    id: "complete",
+    current_page: 30,
+    completed_at: "2026-01-02",
+  };
+  const shelves = firstShelves([book, partial, finished]);
+  assert.deepEqual(
+    shelves.fresh.map((b) => b.id),
+    ["returned"],
+  );
+  assert.deepEqual(
+    shelves.active.map((b) => b.id),
+    ["partial"],
+  );
+  assert.deepEqual(
+    shelves.done.map((b) => b.id),
+    ["complete"],
+  );
 });

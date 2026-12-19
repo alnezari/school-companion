@@ -336,6 +336,7 @@ export default function Books() {
   const [editBook, setEditBook] = useState<Book | null>(null),
     [editRating, setEditRating] = useState(false),
     [reopen, setReopen] = useState(false),
+    [enteringPages, setEnteringPages] = useState(false),
     [spark, setSpark] = useState<string | null>(null);
 
   useEffect(() => {
@@ -823,34 +824,30 @@ export default function Books() {
     setError("");
     setCelebrate(true);
   }
-  async function startReading() {
-    if (!selected || busy || retrying || !scope) return;
-    const returning = !!selected.completed_at;
-    if (returning ? !parent : !isNewBook(selected)) return;
+  async function returnToNewBooks() {
+    if (!parent || !selected?.completed_at || busy || retrying || !scope)
+      return;
     setBusy(true);
     setError("");
     try {
       const b = selected;
-      const write = supabase()
+      const { data, error } = await supabase()
         .from("reading_books")
         .update({
           current_page: 0,
           completed_at: null,
           metadata: {
             ...b.metadata,
-            readingStarted: true,
+            readingStarted: undefined,
             enjoyment: undefined,
             difficulty: undefined,
           },
         })
         .eq("id", b.id)
         .eq("revision", b.revision)
-        .eq("current_page", b.current_page);
-      const { data, error } = await (
-        returning
-          ? write.not("completed_at", "is", null)
-          : write.is("completed_at", null)
-      ).select("id");
+        .eq("current_page", b.current_page)
+        .not("completed_at", "is", null)
+        .select("id");
       if (error || !data?.length) throw Error("Update failed");
       setReopen(false);
       setSelected(null);
@@ -858,7 +855,7 @@ export default function Books() {
       shelf.invalidate(scope);
       await load();
       requestAnimationFrame(() => {
-        const card = document.getElementById("reading-" + b.id);
+        const card = document.getElementById("new-" + b.id)?.closest("button");
         card?.focus({ preventScroll: true });
         card?.scrollIntoView({
           inline: "start",
@@ -869,8 +866,8 @@ export default function Books() {
     } catch {
       setError(
         tr(
-          "Could not start reading. Reopen the Library and try again.",
-          "تعذر بدء القراءة. افتح المكتبة وحاول مجددًا.",
+          "Could not return the book. Reopen the Library and try again.",
+          "تعذّرت إعادة الكتاب. افتح المكتبة وحاول مجددًا.",
         ),
       );
     } finally {
@@ -881,6 +878,8 @@ export default function Books() {
     setModalReturn(mode === "new" ? "new" : "home");
     setDirection(0);
     setFlipped(false);
+    setEnteringPages(false);
+    setReopen(false);
     setConfirmDelete(false);
     setSelected(b);
     setPage(String(b.current_page));
@@ -894,6 +893,7 @@ export default function Books() {
       page === "" ||
       !Number.isInteger(Number(page)) ||
       Number(page) < selected.current_page ||
+      Number(page) === 0 ||
       Number(page) > selected.total_pages
     )
       return;
@@ -1016,6 +1016,7 @@ export default function Books() {
   }
   const { done, active, fresh } = firstShelves(books);
   const isNew = selected && isNewBook(selected);
+  const showNewBook = isNew && !enteringPages;
   const group = selected?.completed_at ? done : isNew ? fresh : active;
   const index = group.findIndex((b) => b.id === selected?.id);
   const pct = selected
@@ -1060,6 +1061,8 @@ export default function Books() {
     setSelected(b);
     setPage(String(b.current_page));
     setFlipped(false);
+    setEnteringPages(false);
+    setReopen(false);
     setError("");
   }
   useEffect(() => {
@@ -1067,14 +1070,18 @@ export default function Books() {
     const old = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && mode === "read") closeBook();
+      if (e.key === "Escape" && mode === "read") {
+        if (reopen) {
+          if (!busy) setReopen(false);
+        } else closeBook();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = old;
       window.removeEventListener("keydown", onKey);
     };
-  }, [mode, addedBook, closeBook]);
+  }, [mode, addedBook, closeBook, reopen, busy]);
 
   const showShelves =
     mode === "home" || (mode === "read" && modalReturn === "home");
@@ -1628,7 +1635,7 @@ export default function Books() {
                   }}
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (!isNew && !selected.completed_at) void save();
+                    if (!showNewBook && !selected.completed_at) void save();
                   }}
                   className="grid max-h-[90dvh] gap-3 overflow-y-auto p-5 pt-12 text-center [touch-action:pan-y]"
                 >
@@ -1776,7 +1783,7 @@ export default function Books() {
                         </div>
                       )}
                     </div>
-                  ) : isNew ? (
+                  ) : showNewBook ? (
                     <>
                       {selected.metadata?.description && (
                         <p
@@ -1792,7 +1799,10 @@ export default function Books() {
                       <button
                         type="button"
                         disabled={busy || retrying}
-                        onClick={() => void startReading()}
+                        onClick={() => {
+                          setFlipped(false);
+                          setEnteringPages(true);
+                        }}
                         className={primary}
                       >
                         {tr("Start reading", "ابدأ القراءة")}
@@ -1873,7 +1883,7 @@ export default function Books() {
                         </div>
                       </div>
                       <button
-                        disabled={busy || page === ""}
+                        disabled={busy || page === "" || Number(page) === 0}
                         className={primary}
                       >
                         {tr("Save & Close", "احفظ وأغلق")}
@@ -1902,8 +1912,8 @@ export default function Books() {
                             className={parentAction}
                           >
                             {tr(
-                              "Return to currently reading",
-                              "إعادة إلى أقرأ الآن",
+                              "Return to New Books",
+                              "إعادة إلى الكتب الجديدة",
                             )}
                           </button>
                         </>
@@ -2218,7 +2228,7 @@ export default function Books() {
             </div>
           </div>
         )}
-        {reopen && selected && (
+        {reopen && parent && selected?.completed_at && (
           <div className="smooth-backdrop fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
             <div
               role="dialog"
@@ -2226,12 +2236,12 @@ export default function Books() {
               className="smooth-dialog grid w-full max-w-sm gap-3 rounded-3xl bg-white p-5 text-center shadow-xl"
             >
               <h2 className="font-display text-xl font-extrabold">
-                {tr("Return to currently reading?", "إعادة إلى أقرأ الآن؟")}
+                {tr("Return to New Books?", "إعادة الكتاب إلى الكتب الجديدة؟")}
               </h2>
               <p>
                 {tr(
-                  "Reading progress will restart at page 0.",
-                  "سيبدأ تقدم القراءة من الصفحة صفر.",
+                  "This resets the book to 0 pages and clears its completion date and ratings.",
+                  "سيعود عدد الصفحات المقروءة إلى صفر، وسيُحذف تاريخ الإكمال والتقييم.",
                 )}
               </p>
               {error && <p className="text-sm text-red">{error}</p>}
@@ -2239,9 +2249,9 @@ export default function Books() {
                 type="button"
                 disabled={busy}
                 className={primary}
-                onClick={() => void startReading()}
+                onClick={() => void returnToNewBooks()}
               >
-                {tr("Return to currently reading", "إعادة إلى أقرأ الآن")}
+                {tr("Return book", "إعادة الكتاب")}
               </button>
               <button
                 type="button"
