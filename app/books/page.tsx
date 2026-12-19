@@ -1073,8 +1073,10 @@ export default function Books() {
     };
   }, [mode, addedBook, closeBook]);
 
+  const showShelves =
+    mode === "home" || (mode === "read" && modalReturn === "home");
   return (
-    <main className="pp pp-library">
+    <main className="pp pp-library" data-shelves={showShelves || undefined}>
       <KidTop
         actions={<AdminLock />}
         art="library"
@@ -1135,7 +1137,7 @@ export default function Books() {
             </button>
           </p>
         )}
-        {(mode === "home" || (mode === "read" && modalReturn === "home")) && (
+        {showShelves && (
           <>
             {loading ? (
               <p className="text-center">…</p>

@@ -503,7 +503,10 @@ export default function SchoolV2() {
         transition={SMOOTH}
         className="flex min-w-[112px] flex-col items-center gap-0.5 text-center leading-tight"
       >
-        <span className="font-display text-xl font-extrabold tabular-nums text-ink sm:text-[28px]">
+        <span
+          className="font-display text-xl font-extrabold tabular-nums text-ink sm:text-[28px]"
+          data-pending={!ready || undefined}
+        >
           {weekNumber == null ? "School week" : `Week ${weekNumber}`}
         </span>
         <span className="whitespace-nowrap text-sm font-medium tabular-nums text-ink-2 sm:text-lg">
@@ -532,7 +535,7 @@ export default function SchoolV2() {
     </div>
   );
   return (
-    <main className="pp pp-school">
+    <main className="pp pp-school" data-subjects={!selected || undefined}>
       <div className="pp-wrap">
         <KidTop
           title={selected ? selected[0] : "My School"}

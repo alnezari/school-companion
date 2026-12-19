@@ -1104,10 +1104,10 @@
 
 /* Leave the cloud line clear. Let content below the main activity scroll. */
 @media (min-width: 740px) {
-  .pp:has(.pp-overview) .pp-head {
+  .pp:is([data-shelves], .pp-compass:has(.pp-overview)) .pp-head {
     padding-top: 36px;
   }
-  .pp:has(.pp-counts) {
+  .pp-school[data-subjects] {
     --pp-top: 358px;
   }
   .pp-counts {
@@ -1117,11 +1117,20 @@
   .pp-read:before {
     width: 38%;
   }
-  .pp:has(.pp-overview) {
+  .pp:is([data-shelves], .pp-compass:has(.pp-overview)) {
     --pp-top: 278px;
   }
-  .pp-overview {
+  /* Reserve the same position while the shelf request is pending. */
+  .pp-library[data-shelves] > .pp-wrap {
+    padding-top: 48px;
+  }
+  .pp-compass .pp-overview {
     margin-top: 48px;
+  }
+  .pp-school [aria-label="School week"] [data-pending] {
+    font-size: 19px;
+    line-height: 35px;
+    min-width: 117px;
   }
   .pp-overview,
   .pp-counts {
@@ -1143,7 +1152,7 @@
   }
 }
 @media (min-width: 740px) and (orientation: landscape) {
-  .pp:has(.pp-counts) .pp-head {
+  .pp-school[data-subjects] .pp-head {
     min-height: 128px;
   }
   .pp-counts {
