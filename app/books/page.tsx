@@ -18,6 +18,7 @@ import { saveCover } from "@/lib/private-cover";
 import {
   type Book,
   firstShelves,
+  isNewBook,
   shelf,
   photoLinks,
   forgetPhotos,
@@ -165,7 +166,7 @@ function Cover({
       {b.lookup_status !== "matched" && (
         <span
           title="Book information not confirmed"
-          className="absolute left-1 top-1 grid h-7 w-7 place-items-center rounded-full border-2 border-white bg-red font-bold text-white"
+          className="absolute end-1 top-1 grid h-7 w-7 place-items-center rounded-full border-2 border-white bg-red font-bold text-white"
         >
           !
         </span>
@@ -174,82 +175,124 @@ function Cover({
   );
 }
 function ShelfPages({
+  title,
   books,
   render,
+  empty,
   active = false,
 }: {
+  title: string;
   books: Book[];
   render: (b: Book, deferred: boolean) => React.ReactNode;
+  empty: string;
   active?: boolean;
 }) {
+  const [lang] = useLang();
   const ref = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
-  const size = active ? 6 : 10;
+  const [columns, setColumns] = useState(5);
+  const size = active ? 1 : columns;
   const count = Math.ceil(books.length / size);
-
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const w = entry.contentRect.width;
+      if (!active) setColumns(w < 460 ? 3 : w < 620 ? 4 : 5);
+      if (el.clientWidth)
+        setIndex(
+          Math.min(
+            Math.max(0, count - 1),
+            Math.round(Math.abs(el.scrollLeft) / el.clientWidth),
+          ),
+        );
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [active, count]);
+  const step = (delta: number) => (
+    <button
+      type="button"
+      className="pp-step"
+      aria-label={
+        delta < 0
+          ? lang === "ar"
+            ? "السابق"
+            : "Previous"
+          : lang === "ar"
+            ? "التالي"
+            : "Next"
+      }
+      disabled={index + delta < 0 || index + delta >= count}
+      onClick={() => {
+        const el = ref.current;
+        if (el)
+          el.scrollTo({
+            left: (lang === "ar" ? -1 : 1) * (index + delta) * el.clientWidth,
+          });
+      }}
+    >
+      <Mark name={delta < 0 ? "back" : "arrow"} />
+    </button>
+  );
   return (
-    <>
+    <motion.section
+      aria-label={title}
+      {...enter(active ? 1 : 2)}
+      className="pp-shelf"
+    >
+      <div className="pp-shelf-head">
+        <h2 className="pp-section">
+          {title} <span>{books.length}</span>
+        </h2>
+        {count > 1 && (
+          <div className="pp-pager">
+            {step(-1)}
+            <span aria-live="polite" dir="ltr">
+              {index + 1} / {count}
+            </span>
+            {step(1)}
+          </div>
+        )}
+      </div>
       <div
         ref={ref}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          setIndex(
-            Math.min(
-              count - 1,
-              Math.round(Math.abs(el.scrollLeft) / el.clientWidth),
-            ),
-          );
+        className="pp-track"
+        onScroll={({ currentTarget: el }) => {
+          if (el.clientWidth && count)
+            setIndex(
+              Math.min(
+                count - 1,
+                Math.round(Math.abs(el.scrollLeft) / el.clientWidth),
+              ),
+            );
         }}
-        className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
       >
         {Array.from({ length: count }, (_, i) => (
           <div
-            key={i}
-            className={
-              "grid w-full shrink-0 snap-start content-start gap-3 p-1 " +
-              (active ? "pp-reading" : "pp-finished")
+            key={books[i * size].id}
+            className={active ? "pp-reading" : "pp-finished"}
+            style={
+              active
+                ? undefined
+                : {
+                    gridTemplateColumns: "repeat(" + size + ", minmax(0, 1fr))",
+                  }
             }
           >
             {books
-              .slice(i * size, i * size + size)
+              .slice(i * size, (i + 1) * size)
               .map((b) => render(b, i !== index))}
           </div>
         ))}
+        {!count && (
+          <p className="pp-card w-full p-4 text-center text-ink-2">{empty}</p>
+        )}
       </div>
-      {count > 1 && (
-        <div className="mt-2 flex justify-center-safe gap-2 overflow-x-auto">
-          {Array.from({ length: count }, (_, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={"Page " + (i + 1)}
-              aria-current={i === index ? "page" : undefined}
-              onClick={() =>
-                ref.current?.children[i]?.scrollIntoView({
-                  block: "nearest",
-                  inline: "start",
-                  behavior: window.matchMedia(
-                    "(prefers-reduced-motion: reduce)",
-                  ).matches
-                    ? "instant"
-                    : "smooth",
-                })
-              }
-              className="grid size-12 shrink-0 place-items-center"
-            >
-              <span
-                className={
-                  "smooth-page-dot h-2 rounded-full " +
-                  (i === index ? "w-6 bg-green" : "w-2 bg-green/25")
-                }
-              />
-            </button>
-          ))}
-        </div>
-      )}
-    </>
+    </motion.section>
   );
 }
+
 function DifficultyMark({
   value,
   label,
@@ -268,7 +311,7 @@ function DifficultyMark({
   return (
     <span
       className={
-        "flex flex-col items-center gap-1 rounded-[0.85rem] px-1 py-2 " +
+        "inline-flex w-[5.5rem] max-w-full flex-col items-center gap-1 rounded-[0.85rem] px-1 py-2 " +
         (selected ? tone : "text-ink-2")
       }
     >
@@ -549,6 +592,7 @@ export default function Books() {
           ? {
               ...b.metadata,
               title: m.title,
+              description: m.description,
               authors: m.authors,
               subjects: m.subjects,
               category: categoryFor(m.subjects) || undefined,
@@ -639,6 +683,7 @@ export default function Books() {
               ? Number(words)
               : undefined,
           readingLevel: level.trim() || undefined,
+          description: match?.isbn === isbn ? match?.description : undefined,
           coverId: match?.coverId,
           googleId: match?.googleId,
           frontPhoto: !!photo,
@@ -732,6 +777,12 @@ export default function Books() {
             ? Number(words)
             : undefined,
         readingLevel: level.trim() || undefined,
+        description:
+          isbn && match?.isbn === isbn
+            ? match.description
+            : isbn === b.isbn
+              ? b.metadata?.description
+              : undefined,
         coverId: photo ? undefined : match?.coverId,
         googleId: photo ? undefined : match?.googleId,
         frontPhoto: !!photo || !!b.metadata?.frontPhoto,
@@ -780,36 +831,55 @@ export default function Books() {
     setError("");
     setCelebrate(true);
   }
-  async function returnToReading() {
-    if (!parent || !selected?.completed_at || busy) return;
+  async function startReading() {
+    if (!selected || busy || retrying || !scope) return;
+    const returning = !!selected.completed_at;
+    if (returning ? !parent : !isNewBook(selected)) return;
     setBusy(true);
     setError("");
     try {
       const b = selected;
-      const { data, error } = await supabase()
+      const write = supabase()
         .from("reading_books")
         .update({
           current_page: 0,
           completed_at: null,
           metadata: {
             ...b.metadata,
+            readingStarted: true,
             enjoyment: undefined,
             difficulty: undefined,
           },
         })
         .eq("id", b.id)
         .eq("revision", b.revision)
-        .not("completed_at", "is", null)
-        .select("id");
+        .eq("current_page", b.current_page);
+      const { data, error } = await (
+        returning
+          ? write.not("completed_at", "is", null)
+          : write.is("completed_at", null)
+      ).select("id");
       if (error || !data?.length) throw Error("Update failed");
       setReopen(false);
       setSelected(null);
       setMode("home");
-      if (scope) shelf.invalidate(scope);
+      shelf.invalidate(scope);
       await load();
+      requestAnimationFrame(() => {
+        const card = document.getElementById("reading-" + b.id);
+        card?.focus({ preventScroll: true });
+        card?.scrollIntoView({
+          inline: "start",
+          block: "nearest",
+          behavior: reducedMotion ? "instant" : "smooth",
+        });
+      });
     } catch {
       setError(
-        tr("Could not return book to reading.", "تعذر إعادة الكتاب للقراءة."),
+        tr(
+          "Could not start reading. Reopen the Library and try again.",
+          "تعذر بدء القراءة. افتح المكتبة وحاول مجددًا.",
+        ),
       );
     } finally {
       setBusy(false);
@@ -952,8 +1022,9 @@ export default function Books() {
       setBusy(false);
     }
   }
-  const { done, active } = firstShelves(books);
-  const group = selected?.completed_at ? done : active;
+  const { done, active, fresh } = firstShelves(books);
+  const isNew = selected && isNewBook(selected);
+  const group = selected?.completed_at ? done : isNew ? fresh : active;
   const index = group.findIndex((b) => b.id === selected?.id);
   const pct = selected
     ? Math.max(
@@ -1105,106 +1176,111 @@ export default function Books() {
                     {tr("New Book", "كتاب جديد")}
                   </motion.button>
                 </motion.div>
-                <motion.section {...enter(1)} className="mt-6">
-                  <h2 className="pp-section flex items-center gap-3">
-                    {tr("Currently Reading", "أقرأ الآن")}
-                    <span className="grid h-8 min-w-8 place-items-center rounded-full bg-green-soft px-2 text-base font-extrabold text-green">
-                      {active.length}
-                    </span>
-                  </h2>
+                <ShelfPages
+                  active
+                  title={tr("Currently Reading", "أقرأ الآن")}
+                  key={"reading-" + active.length}
+                  books={active}
+                  empty={
+                    fresh.length
+                      ? tr(
+                          "Pick a book from New Books to start reading.",
+                          "اختر كتابًا من الكتب الجديدة لبدء القراءة.",
+                        )
+                      : tr(
+                          "Add a new book to get started.",
+                          "أضف كتابًا جديدًا للبدء.",
+                        )
+                  }
+                  render={(b, deferred) => (
+                    <button
+                      key={b.id}
+                      onClick={() => open(b)}
+                      id={"reading-" + b.id}
+                      className="pp-card pp-read"
+                    >
+                      <div className="pp-cover">
+                        <Cover renew={renew} b={b} deferred={deferred} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="line-clamp-2 font-display text-xl font-extrabold">
+                          {b.title}
+                        </h3>
+                        <div className="mt-1 flex items-center justify-between gap-2 text-sm">
+                          <span>
+                            {b.current_page} {tr("out of", "من")}{" "}
+                            {b.total_pages} {tr("pages", "صفحة")}
+                          </span>
+                          <span className="font-display text-xl font-extrabold text-green">
+                            {Math.round((b.current_page / b.total_pages) * 100)}
+                            %
+                          </span>
+                        </div>
+                        <div
+                          role="progressbar"
+                          aria-valuenow={b.current_page}
+                          aria-valuemin={0}
+                          aria-valuemax={b.total_pages}
+                          className="mt-2 h-3 overflow-hidden rounded-full bg-green-soft"
+                        >
+                          <div
+                            className="smooth-progress h-full rounded-full bg-green"
+                            style={{
+                              width:
+                                (b.current_page / b.total_pages) * 100 + "%",
+                            }}
+                          />
+                        </div>
+                        <span className="pp-main">
+                          {tr("Update page", "تحديث الصفحة")}
+                          <Mark name="arrow" />
+                        </span>
+                      </div>
+                    </button>
+                  )}
+                />
+                {[fresh, done].map((row, i) => (
                   <ShelfPages
-                    active
-                    key={active.length}
-                    books={active}
+                    key={(i ? "done-" : "new-") + row.length}
+                    title={
+                      i
+                        ? tr("Finished Books", "الكتب المكتملة")
+                        : tr("New Books", "كتب جديدة")
+                    }
+                    books={row}
+                    empty={
+                      i
+                        ? tr(
+                            "Your finished books will live here!",
+                            "ستجد كتبك المكتملة هنا!",
+                          )
+                        : tr(
+                            "Books you add will appear here.",
+                            "ستظهر الكتب التي تضيفها هنا.",
+                          )
+                    }
                     render={(b, deferred) => (
                       <button
                         key={b.id}
                         onClick={() => open(b)}
-                        className="pp-card pp-read"
+                        className="mx-auto w-full max-w-[148px] min-w-0 text-center"
                       >
-                        <div className="pp-cover">
-                          <Cover renew={renew} b={b} deferred={deferred} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="line-clamp-2 font-display text-xl font-extrabold">
-                            {b.title}
-                          </h3>
-                          <div className="mt-1 flex items-center justify-between gap-2 text-sm">
-                            <span>
-                              {b.current_page} {tr("out of", "من")}{" "}
-                              {b.total_pages} {tr("pages", "صفحة")}
-                            </span>
-                            <span className="font-display text-xl font-extrabold text-green">
-                              {Math.round(
-                                (b.current_page / b.total_pages) * 100,
-                              )}
-                              %
-                            </span>
-                          </div>
-                          <div
-                            role="progressbar"
-                            aria-valuenow={b.current_page}
-                            aria-valuemin={0}
-                            aria-valuemax={b.total_pages}
-                            className="mt-2 h-3 overflow-hidden rounded-full bg-green-soft"
-                          >
-                            <div
-                              className="smooth-progress h-full rounded-full bg-green"
-                              style={{
-                                width:
-                                  (b.current_page / b.total_pages) * 100 + "%",
-                              }}
-                            />
-                          </div>
-                          <span className="pp-main">
-                            {tr("Update page", "تحديث الصفحة")}
-                            <Mark name="arrow" />
-                          </span>
-                        </div>
-                      </button>
-                    )}
-                  />
-                </motion.section>
-                {!active.length && (
-                  <p className="pp-card p-6 text-center text-ink-2">
-                    {tr(
-                      "Choose New Book to start reading.",
-                      "اختر كتابًا جديدًا لتبدأ القراءة.",
-                    )}
-                  </p>
-                )}
-                <motion.section {...enter(2)} className="mt-4">
-                  <h2 className="pp-section flex items-center gap-3">
-                    {tr("Finished Books", "الكتب المكتملة")}
-                    <span className="grid h-8 min-w-8 place-items-center rounded-full bg-green-soft px-2 text-base font-extrabold text-green">
-                      {done.length}
-                    </span>
-                  </h2>
-                  <div className="pp-card p-3 sm:p-5">
-                    <ShelfPages
-                      key={done.length}
-                      books={done}
-                      render={(b, deferred) => (
-                        <button
-                          key={b.id}
-                          onClick={() => open(b)}
-                          className="mx-auto w-full max-w-[148px] min-w-0 text-center"
+                        <motion.div
+                          id={(i ? "finished-" : "new-") + b.id}
+                          className="relative"
+                          animate={
+                            spark === b.id && !reducedMotion
+                              ? { scale: [1, 1.04, 1] }
+                              : { scale: 1 }
+                          }
+                          transition={{ duration: 0.5 }}
                         >
-                          <motion.div
-                            id={"finished-" + b.id}
-                            className="relative"
-                            animate={
-                              spark === b.id && !reducedMotion
-                                ? { scale: [1, 1.04, 1] }
-                                : { scale: 1 }
-                            }
-                            transition={{ duration: 0.5 }}
-                          >
-                            <Cover renew={renew} b={b} deferred={deferred} />
+                          <Cover renew={renew} b={b} deferred={deferred} />
+                          {!!i && (
                             <span
                               role="img"
                               aria-label={tr("Completed", "مكتمل")}
-                              className="pointer-events-none absolute right-1 -bottom-1 w-[25%] min-w-5 max-w-10"
+                              className="pointer-events-none absolute start-1 -top-1 w-[24%] min-w-5 max-w-8"
                               style={{
                                 filter:
                                   "drop-shadow(1px 2px 2px rgba(91,57,0,.38))",
@@ -1253,56 +1329,48 @@ export default function Books() {
                                 />
                               </svg>
                             </span>
-                            {spark === b.id && !reducedMotion && (
-                              <span
-                                aria-hidden="true"
-                                className="pointer-events-none absolute inset-0 z-10"
-                              >
-                                {Array.from({ length: 12 }, (_, i) => (
-                                  <motion.span
-                                    key={i}
-                                    className="absolute left-1/2 top-1/2 rounded-full bg-amber-400"
-                                    style={{
-                                      width: i % 3 === 0 ? 7 : 4,
-                                      height: i % 3 === 0 ? 7 : 4,
-                                    }}
-                                    initial={{
-                                      x: 0,
-                                      y: 0,
-                                      opacity: 1,
-                                      scale: 0.6,
-                                    }}
-                                    animate={{
-                                      x: Math.cos((i * Math.PI) / 6) * 65,
-                                      y: Math.sin((i * Math.PI) / 6) * 85,
-                                      opacity: [1, 1, 0],
-                                      scale: [0.6, 1.4, 0.5],
-                                    }}
-                                    transition={{
-                                      duration: 1.2,
-                                      delay: (i % 3) * 0.08,
-                                    }}
-                                  />
-                                ))}
-                              </span>
-                            )}
-                          </motion.div>
-                          <span className="mt-1 block truncate font-semibold">
-                            {b.title}
-                          </span>
-                        </button>
-                      )}
-                    />
-                    {!done.length && (
-                      <p className="p-6 text-center text-ink-2">
-                        {tr(
-                          "Your finished books will live here!",
-                          "ستجد كتبك المكتملة هنا!",
-                        )}
-                      </p>
+                          )}
+                          {spark === b.id && !reducedMotion && (
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-0 z-10"
+                            >
+                              {Array.from({ length: 12 }, (_, i) => (
+                                <motion.span
+                                  key={i}
+                                  className="absolute left-1/2 top-1/2 rounded-full bg-amber-400"
+                                  style={{
+                                    width: i % 3 === 0 ? 7 : 4,
+                                    height: i % 3 === 0 ? 7 : 4,
+                                  }}
+                                  initial={{
+                                    x: 0,
+                                    y: 0,
+                                    opacity: 1,
+                                    scale: 0.6,
+                                  }}
+                                  animate={{
+                                    x: Math.cos((i * Math.PI) / 6) * 65,
+                                    y: Math.sin((i * Math.PI) / 6) * 85,
+                                    opacity: [1, 1, 0],
+                                    scale: [0.6, 1.4, 0.5],
+                                  }}
+                                  transition={{
+                                    duration: 1.2,
+                                    delay: (i % 3) * 0.08,
+                                  }}
+                                />
+                              ))}
+                            </span>
+                          )}
+                        </motion.div>
+                        <span className="mt-1 block truncate font-semibold">
+                          {b.title}
+                        </span>
+                      </button>
                     )}
-                  </div>
-                </motion.section>
+                  />
+                ))}
               </>
             )}
           </>
@@ -1522,6 +1590,15 @@ export default function Books() {
               aria-label={selected.title}
               className="smooth-dialog relative w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-xl"
             >
+              <button
+                type="button"
+                aria-label={tr("Close book", "إغلاق الكتاب")}
+                disabled={busy || retrying}
+                className="absolute start-3 top-2 z-10 grid size-11 place-items-center rounded-full bg-paper"
+                onClick={() => closeBook()}
+              >
+                <Mark name="close" />
+              </button>
               <div className="absolute end-4 top-3 z-10 rounded-full bg-paper px-3 py-1 text-sm font-bold text-ink-2">
                 {index + 1} / {group.length}
               </div>
@@ -1557,7 +1634,7 @@ export default function Books() {
                   }}
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void save();
+                    if (!isNew && !selected.completed_at) void save();
                   }}
                   className="grid max-h-[90dvh] gap-3 overflow-y-auto p-5 pt-12 text-center [touch-action:pan-y]"
                 >
@@ -1571,7 +1648,7 @@ export default function Books() {
                     <motion.div
                       className="aspect-[3/4] overflow-hidden"
                       key={String(flipped)}
-                      initial={{ rotateY: 80 }}
+                      initial={reducedMotion ? false : { rotateY: 80 }}
                       animate={{ rotateY: 0 }}
                       transition={{ duration: 0.22 }}
                     >
@@ -1705,6 +1782,28 @@ export default function Books() {
                         </div>
                       )}
                     </div>
+                  ) : isNew ? (
+                    <>
+                      {selected.metadata?.description && (
+                        <p
+                          dir="auto"
+                          className="rounded-2xl bg-paper p-4 text-start text-ink-2"
+                        >
+                          {selected.metadata.description}
+                        </p>
+                      )}
+                      <p className="text-sm text-ink-2">
+                        {selected.total_pages} {tr("pages", "صفحة")}
+                      </p>
+                      <button
+                        type="button"
+                        disabled={busy || retrying}
+                        onClick={() => void startReading()}
+                        className={primary}
+                      >
+                        {tr("Start reading", "ابدأ القراءة")}
+                      </button>
+                    </>
                   ) : (
                     <>
                       <div className="rounded-2xl bg-paper p-4 text-start">
@@ -2143,7 +2242,7 @@ export default function Books() {
                 type="button"
                 disabled={busy}
                 className={primary}
-                onClick={() => void returnToReading()}
+                onClick={() => void startReading()}
               >
                 {tr("Return to currently reading", "إعادة إلى أقرأ الآن")}
               </button>

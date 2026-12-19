@@ -541,7 +541,7 @@ export default function SchoolV2() {
           back={selected ? back : undefined}
           backLabel="Back to subjects"
         />
-        {weekControl}
+        {(selected || !ready) && weekControl}
         {error && (
           <div
             role="alert"
@@ -558,7 +558,7 @@ export default function SchoolV2() {
         )}
         {ready &&
           (!selected ? (
-            <div className="mt-5 sm:mt-7">
+            <div className="pp-school-home">
               <div className="pp-card pp-counts">
                 {summaryCounts.map((s) => (
                   <div key={s.name}>
@@ -594,7 +594,10 @@ export default function SchoolV2() {
                   </span>
                 </button>
               )}
-              <h2 className="pp-section">My subjects</h2>
+              <div className="pp-subject-head">
+                <h2 className="pp-section">My subjects</h2>
+                {weekControl}
+              </div>
               <div className="pp-grid">
                 {coreSubjects.map((s, i) => {
                   const keys = tasksFor(s[0]),

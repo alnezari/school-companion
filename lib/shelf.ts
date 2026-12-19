@@ -71,14 +71,22 @@ export function photoLinks(scope: SessionScope, books: Book[]) {
   return urls;
 }
 
+// A scan creates a zero-page book. Starting or reopening a book never
+// awards a page, even when another device loads the shelf.
+export function isNewBook(b: Book) {
+  return !b.completed_at && b.current_page === 0 && !b.metadata?.readingStarted;
+}
+
 export function firstShelves(books: Book[]) {
   const done = books
     .filter((b) => b.completed_at)
     .sort((a, b) =>
       String(b.completed_at).localeCompare(String(a.completed_at)),
     );
-  const active = books.filter((b) => !b.completed_at);
-  return { done, active };
+  const unfinished = books.filter((b) => !b.completed_at);
+  const active = unfinished.filter((b) => !isNewBook(b));
+  const fresh = unfinished.filter(isNewBook);
+  return { done, active, fresh };
 }
 
 export async function prepareShelf(scope: SessionScope) {
