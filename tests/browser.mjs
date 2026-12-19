@@ -348,6 +348,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("response", (r) => {
 	if (r.status() >= 400) console.log("Fixture response", r.status());
 });
+let homeTools;
 async function tabletLayout(label) {
 	await page.setViewportSize({ width: 1180, height: 796 });
 	await page.evaluate(async () => {
@@ -361,6 +362,12 @@ async function tabletLayout(label) {
 		.locator(".pp-tools button")
 		.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect()));
 	assert.equal(opts.length, 2);
+	if (label === "Home") homeTools = opts[0];
+	assert(
+		Math.abs(opts[0].x - homeTools.x) < 1 &&
+			Math.abs(opts[0].y - homeTools.y) < 1,
+		label + " keeps the Home toolbar position",
+	);
 	assert(opts[1].x - opts[0].right >= 12, "separate language and lock");
 	if (label === "Home") {
 		assert(
@@ -700,9 +707,22 @@ try {
 				);
 				await page.waitForFunction(
 					([el, target]) =>
-						Math.abs(Math.abs(el.scrollLeft) - target * el.clientWidth) < 1,
+						Math.abs(
+							Math.abs(el.scrollLeft) -
+								target * (el.scrollWidth - el.clientWidth),
+						) < 1,
 					[await track.elementHandle(), n - 1],
 				);
+				if (n === 2 && (await track.locator(".pp-reading").count()) === 0) {
+					const visibleBooks = await track.evaluate((el) => {
+						const box = el.getBoundingClientRect();
+						return [...el.querySelectorAll("button")].filter((book) => {
+							const rect = book.getBoundingClientRect();
+							return rect.left >= box.left - 1 && rect.right <= box.right + 1;
+						}).length;
+					});
+					assert.equal(visibleBooks, 5, "the last shelf position stays full");
+				}
 			}
 		}
 		const fresh = page.getByRole("region", { name: "New Books" });

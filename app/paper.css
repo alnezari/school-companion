@@ -1,5 +1,6 @@
 /* Paper Plane. All styles scoped away from sign-in and the parent PIN. */
 .pp {
+  --tools-top: clamp(24px, 6vw, 54px);
   --pp-action: #245dc9;
   --pp-tint: #e4efff;
   --pp-deep: #173e7e;
@@ -15,8 +16,10 @@
   --color-orange: #a34512;
   --color-paper: #f7f8f6;
   background:
-    url(/paper/spark.svg) 22% calc(var(--pp-top) * 0.175) / 19px 21px no-repeat,
-    url(/paper/spark.svg) 78% calc(var(--pp-top) * 0.165) / 19px 21px no-repeat,
+    url(/paper/spark.svg) calc(50% - min(24vw, 264px))
+      calc(var(--tools-top) + 16px) / var(--spark-size, 19px) auto no-repeat,
+    url(/paper/spark.svg) calc(50% + min(24vw, 264px))
+      calc(var(--tools-top) + 16px) / var(--spark-size, 19px) auto no-repeat,
     url(/paper/clouds.svg) center top / 100% var(--pp-top) no-repeat,
     linear-gradient(var(--pp-sky), var(--color-paper) var(--pp-top));
   min-height: 100dvh;
@@ -27,6 +30,11 @@
   color: var(--color-ink);
   font-family: var(--font-display);
   font-weight: 600;
+}
+@media (max-width: 739px) {
+  .pp {
+    --spark-size: 0px;
+  }
 }
 .pp-library {
   --pp-action: #08785f;
@@ -70,7 +78,8 @@
   gap: 8px;
   align-items: center;
   min-height: clamp(96px, 17vw, 140px);
-  padding: 20px 0;
+  padding: var(--tools-top) 0 14px;
+  align-content: start;
   text-align: center;
 }
 .pp-head h1 {
@@ -188,7 +197,7 @@
 .pp-hero .pp-tools {
   position: absolute;
   inset-inline-end: 0;
-  top: clamp(24px, 6vw, 54px);
+  top: var(--tools-top);
 }
 .pp-date {
   min-height: 24px;
@@ -1027,14 +1036,39 @@
 .pp-track .pp-read:focus-visible {
   outline-offset: -4px;
 }
-.pp-finished {
+/* Snap each book independently. The browser clamps the last position to
+   the real width of the shelf, including in RTL. */
+.pp-shelf {
+  container-type: inline-size;
+}
+.pp-track.pp-finished {
+  --columns: 5;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc(
+    (100% - (var(--columns) - 1) * 12px) / var(--columns)
+  );
   padding: 22px 14px 18px;
   gap: 12px;
   align-items: start;
+  scroll-padding-inline: 14px;
 }
-.pp-finished > button {
+@container (width < 620px) {
+  .pp-track.pp-finished {
+    --columns: 4;
+  }
+}
+@container (width < 460px) {
+  .pp-track.pp-finished {
+    --columns: 3;
+  }
+}
+.pp-track.pp-finished > div {
+  display: grid;
+  justify-items: center;
+}
+.pp-finished button {
   width: min(100%, 140px);
-  justify-self: center;
 }
 @media (prefers-reduced-motion: no-preference) {
   .pp-track {
@@ -1056,8 +1090,9 @@
     gap: 4px;
     margin: 12px 0 4px;
   }
-  .pp-finished {
+  .pp-track.pp-finished {
     padding: 16px 12px 10px;
+    scroll-padding-inline: 12px;
   }
   .pp-finished button > span {
     font-size: 0.85rem;
@@ -1106,9 +1141,6 @@
 
 /* Leave the cloud line clear. Let content below the main activity scroll. */
 @media (min-width: 740px) {
-  .pp:is([data-shelves], .pp-compass:has(.pp-overview)) .pp-head {
-    padding-top: 36px;
-  }
   .pp-school[data-subjects] {
     --pp-top: 358px;
   }
@@ -1194,8 +1226,8 @@
   .pp-hero {
     padding-top: clamp(36px, 6dvh, 68px);
   }
-  .pp-hero .pp-tools {
-    top: clamp(28px, 4dvh, 54px);
+  .pp {
+    --tools-top: clamp(28px, 4dvh, 54px);
   }
   .pp-hero h1 {
     font-size: clamp(3.4rem, min(8.5dvh, 8vw), 5rem);
@@ -1244,6 +1276,10 @@
 /* Equal side columns keep the title centred in both directions. */
 .pp-head {
   grid-template-columns: 1fr minmax(0, auto) 1fr;
+}
+.pp-head > .pp-tools,
+.pp-head > .pp-nav {
+  align-self: start;
 }
 .pp-head > .pp-tools {
   justify-self: end;
