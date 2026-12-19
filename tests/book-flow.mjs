@@ -68,6 +68,20 @@ export async function bookApi(req, res, path) {
 			})),
 		);
 	}
+	if (path === "/rest/v1/rpc/record_reading_page") {
+		const { p_book, p_page, p_expected } = await new Response(req).json();
+		assert.equal(p_book, added.id);
+		assert.equal(p_expected, added.current_page);
+		assert(p_page > 0 && p_page <= added.total_pages);
+		added = {
+			...added,
+			current_page: p_page,
+			completed_at:
+				p_page === added.total_pages ? new Date().toISOString() : null,
+			revision: added.revision + 1,
+		};
+		return reply(added);
+	}
 	if (path !== "/rest/v1/reading_books") return false;
 	if (req.method === "POST") {
 		const row = await new Response(req).json();
@@ -84,15 +98,25 @@ export async function bookApi(req, res, path) {
 	}
 	if (req.method === "PATCH") {
 		assert(req.url.includes("revision=eq." + added.revision));
+		const patch = await new Response(req).json();
+		if (patch.current_page === 0) {
+			assert(added.completed_at);
+			assert(req.url.includes("completed_at=not.is.null"));
+			assert(req.url.includes("current_page=eq." + added.current_page));
+		}
 		added = {
 			...added,
-			...(await new Response(req).json()),
+			...patch,
 			revision: added.revision + 1,
 		};
-		return reply([{ id: added.id }]);
+		return reply(
+			req.headers.accept?.includes("vnd.pgrst.object")
+				? { id: added.id }
+				: [{ id: added.id }],
+		);
 	}
 	if (req.method === "DELETE") {
-		assert(req.url.includes("revision=eq.2"));
+		assert(req.url.includes("revision=eq.5"));
 		const id = added.id;
 		added = null;
 		return reply([{ id }]);
@@ -161,12 +185,55 @@ export async function bookFlow(page, button, visible) {
 	await button("Flip book cover").click();
 	await button("Start reading").click();
 	const reading = page.getByRole("region", { name: "Currently Reading" });
-	await reading.getByText("Sample", { exact: true }).waitFor();
-	assert.equal(added.current_page, 0);
-	assert.equal(added.metadata.readingStarted, true);
-	await page.reload();
-	await reading.getByText("Sample", { exact: true }).click();
+	const row = (name) =>
+		page.getByRole("region", { name }).getByText("Sample", { exact: true });
+	const fresh = row("New Books"),
+		done = row("Finished Books");
+	const current = reading.getByText("Sample", { exact: true });
 	await dialog.getByRole("slider").waitFor();
+	assert(await button("Save & Close").isDisabled());
+	await button("Close book").click();
+	await fresh.waitFor();
+	assert.equal(await current.count(), 0);
+	assert.equal(added.revision, 0);
+	await fresh.click();
+	await button("Start reading").click();
+	await dialog.getByLabel("Pages read", { exact: true }).fill("1");
+	await button("Save & Close").click();
+	await button("Done").click();
+	await current.waitFor();
+	assert.equal(added.current_page, 1);
+	await page.reload();
+	await current.click();
+	await dialog
+		.getByLabel("Pages read", { exact: true })
+		.fill(String(added.total_pages));
+	await button("Save & Close").click();
+	await button("5 hearts").click();
+	await button("Easy").click();
+	await button("Done").click();
+	await done.click();
+	await button("Return to New Books").click();
+	await button("Cancel").click();
+	assert.equal(added.metadata.enjoyment, 5);
+	assert.equal(added.metadata.difficulty, "easy");
+	await button("Return to New Books").click();
+	await button("Return book").click();
+	await fresh.waitFor();
+	assert.equal(added.current_page, 0);
+	assert.equal(added.completed_at, null);
+	assert.equal(added.metadata.enjoyment, undefined);
+	assert.equal(added.metadata.difficulty, undefined);
+	assert.equal(added.metadata.readingStarted, undefined);
+	assert.equal(added.metadata.description, "A flight to the moon.");
+	await page.reload();
+	await fresh.click();
+	assert.equal(await current.count(), 0);
+	assert.equal(await done.count(), 0);
+	await button("Start reading").waitFor();
+	console.log(
+		"PASS zero-page start, first progress, completion, cancel, return to New Books and reload",
+	);
 	await button("Edit book").click();
 	await inputs.first().setInputFiles(await image("green"));
 	await button("Save changes").click();
