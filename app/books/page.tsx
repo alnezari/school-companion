@@ -194,23 +194,39 @@ function ShelfPages({
   const [columns, setColumns] = useState(5);
   const size = active ? 1 : columns;
   const count = Math.ceil(books.length / size);
+  function offset(el: HTMLDivElement, dot: number) {
+    if (active) return dot * el.clientWidth;
+    const end = el.scrollWidth - el.clientWidth;
+    const steps = books.length - size;
+    return steps > 0 ? end * Math.min(1, (dot * size) / steps) : 0;
+  }
+  const sync = useCallback(
+    (el: HTMLDivElement) => {
+      const end = el.scrollWidth - el.clientWidth;
+      const fraction = end ? Math.min(1, Math.abs(el.scrollLeft) / end) : 0;
+      const start = fraction * Math.max(0, books.length - size);
+      const last = Math.max(0, count - 1);
+      const next =
+        start >= (size * (last - 1) + books.length - size) / 2
+          ? last
+          : Math.round(start / size);
+      setIndex(next);
+    },
+    [books.length, count, size],
+  );
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const w = entry.contentRect.width;
-      if (!active) setColumns(w < 460 ? 3 : w < 620 ? 4 : 5);
-      if (el.clientWidth)
-        setIndex(
-          Math.min(
-            Math.max(0, count - 1),
-            Math.round(Math.abs(el.scrollLeft) / el.clientWidth),
-          ),
+    const observer = new ResizeObserver(() => {
+      if (!active)
+        setColumns(
+          Number(getComputedStyle(el).getPropertyValue("--columns")) || 5,
         );
+      sync(el);
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [active, count]);
+  }, [active, sync]);
   return (
     <motion.section
       aria-label={title}
@@ -225,33 +241,12 @@ function ShelfPages({
       <div className={active && count ? "pp-reader" : undefined}>
         <div
           ref={ref}
-          className="pp-track"
-          onScroll={({ currentTarget: el }) => {
-            if (el.clientWidth && count)
-              setIndex(
-                Math.min(
-                  count - 1,
-                  Math.round(Math.abs(el.scrollLeft) / el.clientWidth),
-                ),
-              );
-          }}
+          className={active || !count ? "pp-track" : "pp-track pp-finished"}
+          onScroll={({ currentTarget }) => sync(currentTarget)}
         >
-          {Array.from({ length: count }, (_, i) => (
-            <div
-              key={books[i * size].id}
-              className={active ? "pp-reading" : "pp-finished"}
-              style={
-                active
-                  ? undefined
-                  : {
-                      gridTemplateColumns:
-                        "repeat(" + size + ", minmax(0, 1fr))",
-                    }
-              }
-            >
-              {books
-                .slice(i * size, (i + 1) * size)
-                .map((b) => render(b, i !== index))}
+          {books.map((book, i) => (
+            <div key={book.id} className={active ? "pp-reading" : undefined}>
+              {render(book, active ? i !== index : i >= size)}
             </div>
           ))}
           {!count && (
@@ -280,7 +275,7 @@ function ShelfPages({
                 const el = ref.current;
                 if (el)
                   el.scrollTo({
-                    left: (lang === "ar" ? -1 : 1) * i * el.clientWidth,
+                    left: (lang === "ar" ? -1 : 1) * offset(el, i),
                   });
               }}
             />
@@ -851,9 +846,10 @@ export default function Books() {
         .eq("id", b.id)
         .eq("revision", b.revision)
         .eq("current_page", b.current_page);
-      const { data, error } = await (returning
-        ? write.not("completed_at", "is", null)
-        : write.is("completed_at", null)
+      const { data, error } = await (
+        returning
+          ? write.not("completed_at", "is", null)
+          : write.is("completed_at", null)
       ).select("id");
       if (error || !data?.length) throw Error("Update failed");
       setReopen(false);
