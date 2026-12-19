@@ -1,7 +1,23 @@
 "use client";
+import { useLang } from "@/lib/lang";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+export function LanguageSwitch() {
+  const [lang, setLang] = useLang();
+  const ar = lang === "ar";
+  return (
+    <button
+      type="button"
+      className="pp-round pp-lang"
+      lang={ar ? "en" : "ar"}
+      aria-label={ar ? "Switch to English" : "التبديل إلى العربية"}
+      onClick={() => setLang(ar ? "en" : "ar")}
+    >
+      {ar ? "EN" : "عربي"}
+    </button>
+  );
+}
 export const kidBtn =
   "inline-flex h-12 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-4 font-display text-xl font-extrabold text-ink shadow-sm transition-[scale,color,background-color,border-color] duration-[120ms] ease-[cubic-bezier(.165,.84,.44,1)] active:scale-[.98] motion-reduce:active:scale-100";
 export function KidTop({
@@ -17,17 +33,25 @@ export function KidTop({
   back?: () => void;
   backLabel?: string;
 }) {
+  const ar = useLang()[0] === "ar";
   return (
     <header className="pp-head">
-      {back ? (
-        <button className="pp-round" aria-label={backLabel} onClick={back}>
-          <Mark name="back" />
-        </button>
-      ) : (
-        <Link href="/" className="pp-round" aria-label="Home">
-          <Mark name="home" />
-        </Link>
-      )}
+      <div className="pp-nav">
+        {back ? (
+          <button className="pp-round" aria-label={backLabel} onClick={back}>
+            <Mark name="back" />
+          </button>
+        ) : (
+          <Link
+            href="/"
+            className="pp-round"
+            aria-label={ar ? "الرئيسية" : "Home"}
+          >
+            <Mark name="home" />
+          </Link>
+        )}
+        <LanguageSwitch />
+      </div>
       <h1>
         {typeof art === "string" ? (
           <img width="56" height="56" alt="" src={"/paper/" + art + ".webp"} />

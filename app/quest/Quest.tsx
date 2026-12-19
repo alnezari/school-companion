@@ -1,4 +1,6 @@
 "use client";
+import { Pilot } from "@/components/Pilot";
+import { useLang } from "@/lib/lang";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { Mark, KidTop, kidBtn } from "@/components/KidTop";
 
@@ -101,7 +103,7 @@ function BadgeArt({
       </span>
       {earned && (
         <span
-          aria-label="Earned"
+          aria-hidden="true"
           className="absolute -bottom-1 -right-1 grid h-7 w-7 place-items-center rounded-full border-2 border-white bg-green-600 text-sm font-bold text-white"
         >
           ✓
@@ -122,6 +124,52 @@ async function action(body: Record<string, unknown>) {
   return data;
 }
 export default function Quest() {
+  const [lang] = useLang();
+  const ar = lang === "ar";
+  const tr = (en: string, arabic: string) => (ar ? arabic : en);
+  const [arabic, setArabic] = useState<Record<string, string> | null>(null);
+  useEffect(() => {
+    if (!ar || arabic) return;
+    const controller = new AbortController();
+    fetch("/quest/ar.json", { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      })
+      .then(setArabic)
+      .catch(() => {
+        if (!controller.signal.aborted) setArabic({});
+      });
+    return () => controller.abort();
+  }, [ar, arabic]);
+  function copy(id: string, original: string) {
+    if (!ar) return original;
+    return arabic?.[id] || (arabic ? original : "…");
+  }
+  function detail(
+    b: Badge,
+    field: "description" | "materials" | "safety_notes" | "parent_verification",
+  ) {
+    if (!ar || !arabic?.[b.id]) return copy(b.id + "-" + field, b[field]);
+    const exact = arabic[b.id + "-" + field];
+    if (exact) return exact;
+    const goal = arabic[b.id + "-goal"];
+    if (field === "description") return "هدفك في هذه المغامرة هو " + goal + ".";
+    if (field === "parent_verification")
+      return (
+        "تأكّد من إنجاز النشاط وقدرة الطفل على " +
+        goal +
+        ". اقبل الشرح بكلماته أو الرسم أو النموذج، وساعده عند الحاجة. لا تقيّم شخصيته أو مشاعره أو ثقته بنفسه."
+      );
+    if (field === "materials")
+      return "استخدم الأدوات المنزلية أو المواد الفنية أو البطاقات المذكورة في الخطوات. يتولى شخص بالغ تجهيز الأدوات.";
+    if (b.safety_notes.includes("role-play"))
+      return "اطلب مساعدة شخص بالغ عند الحاجة. احترم موافقة الآخرين وخصوصيتهم، وانتبه للحساسية وسلامة الطعام. اتبع تعليمات السلامة وتدرّب على الطوارئ بالتمثيل فقط.";
+    return "نفّذ التجارب والأنشطة الخارجية واستخدم الأدوات والماء بإشراف شخص بالغ. استخدم مواد آمنة للأطفال، واتبع تعليمات السلامة واحترم خصوصية الآخرين.";
+  }
+  const title = (b: Badge) => copy(b.id, b.title);
+  const step = (r: Badge["requirements"][number]) => copy(r.id, r.text);
+
   const [category, setCategory] = useState<string | null>(null),
     [selected, setSelected] = useState<Badge | null>(null),
     [collection, setCollection] = useState(false),
@@ -241,10 +289,10 @@ export default function Quest() {
     const el = sliderRef.current;
     if (el)
       el.scrollLeft =
-        (getComputedStyle(el).direction === "rtl" ? -1 : 1) *
+        (lang === "ar" ? -1 : 1) *
         Math.min(restorePage.current, pages - 1) *
         el.clientWidth;
-  }, [collection, navReady, pages]);
+  }, [collection, navReady, pages, lang]);
   function showPage(index: number) {
     sliderRef.current?.children[index]?.scrollIntoView({
       block: "nearest",
@@ -464,10 +512,13 @@ export default function Quest() {
       <button
         key={b.id}
         aria-label={
-          b.title +
+          title(b) +
           (state?.status === "earned"
-            ? ", earned"
-            : ", " + Math.round(percent) + " percent complete")
+            ? tr(", earned", "، حصلت عليه")
+            : tr(
+                ", " + Math.round(percent) + " percent complete",
+                "، أنجزت " + Math.round(percent) + "٪",
+              ))
         }
         onClick={() => {
           setFlipped(false);
@@ -483,12 +534,12 @@ export default function Quest() {
           color={colors[b.id]}
         />
         <span className="flex min-h-10 w-full items-center justify-center font-display text-sm font-extrabold leading-tight sm:text-lg">
-          <span className="line-clamp-2">{b.title}</span>
+          <span className="line-clamp-2">{title(b)}</span>
         </span>
         {(state?.status === "in_progress" ||
           state?.status === "awaiting_review") && (
           <span
-            aria-label="Current adventure"
+            aria-label={tr("Current adventure", "المغامرة الحالية")}
             className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-violet-600"
           />
         )}
@@ -500,15 +551,28 @@ export default function Quest() {
       <div className="pp-wrap">
         <KidTop
           art="compass"
-          title={collection ? "My badges" : "My Quest"}
+          title={
+            collection ? tr("My badges", "أوسمتي") : tr("My Quest", "مغامراتي")
+          }
           actions={<AdminLock />}
           back={collection ? back : undefined}
-          backLabel="Back to My Quest"
+          backLabel={tr("Back to My Quest", "العودة إلى مغامراتي")}
         />
 
-        {loading && (
+        {ar && arabic && !arabic.space && (
+          <p role="alert" className="mt-3">
+            تعذّر تحميل نصوص المغامرات بالعربية.{" "}
+            <button
+              className="min-h-12 px-3 font-bold underline"
+              onClick={() => setArabic(null)}
+            >
+              حاول مجددًا
+            </button>
+          </p>
+        )}
+        {(loading || (ar && !arabic)) && (
           <p role="status" className="mt-3">
-            Loading adventures…
+            {tr("Loading adventures…", "جارٍ تحميل المغامرات…")}
           </p>
         )}
         {saveError && (
@@ -516,13 +580,15 @@ export default function Quest() {
             role="alert"
             className="mt-3 rounded-xl bg-red-50 p-3 text-red-800"
           >
-            {saveError}{" "}
+            {ar
+              ? "تعذّر إتمام الطلب. تحقق من الاتصال والبيانات وحاول مجددًا."
+              : saveError}{" "}
             <button
               disabled={saving}
               onClick={() => void load()}
               className="underline"
             >
-              Reload
+              {tr("Reload", "إعادة التحميل")}
             </button>
           </div>
         )}
@@ -534,15 +600,15 @@ export default function Quest() {
             <section
               role="dialog"
               aria-modal="true"
-              aria-label={selected.title}
+              aria-label={title(selected)}
               onClick={(e) => e.stopPropagation()}
               className={`smooth-dialog relative max-h-[94dvh] w-full overflow-y-auto rounded-3xl bg-white p-4 shadow-xl ${p?.status === "earned" ? "max-w-sm" : "max-w-2xl sm:p-6"}`}
             >
               {!celebrate && (
                 <button
-                  aria-label="Close badge"
+                  aria-label={tr("Close badge", "إغلاق الوسام")}
                   onClick={back}
-                  className="absolute right-3 top-3 z-10 grid size-12 place-items-center rounded-full bg-slate-100 text-xl"
+                  className="absolute end-3 top-3 z-10 grid size-12 place-items-center rounded-full bg-slate-100 text-xl"
                 >
                   <Mark name="close" />
                 </button>
@@ -552,7 +618,9 @@ export default function Quest() {
                   role="alert"
                   className="mb-2 rounded-xl bg-red-50 p-2 text-red-800"
                 >
-                  {saveError}
+                  {ar
+                    ? "تعذّر إتمام الطلب. تحقق من الاتصال والبيانات وحاول مجددًا."
+                    : saveError}
                 </p>
               )}
               {p?.status === "earned" ? (
@@ -577,7 +645,9 @@ export default function Quest() {
                         }}
                       >
                         <p className="mb-2 font-display font-bold text-violet-800">
-                          {celebrate ? "You did it!" : "Achievement unlocked"}
+                          {celebrate
+                            ? tr("You did it!", "أحسنت!")
+                            : tr("Achievement unlocked", "إنجاز جديد")}
                         </p>
                         <BadgeArt
                           id={selected.id}
@@ -586,14 +656,16 @@ export default function Quest() {
                           color={colors[selected.id]}
                         />
                         <h2 className="mt-2 font-display text-2xl font-extrabold">
-                          {selected.title}
+                          {title(selected)}
                         </h2>
                         <p className="text-sm font-semibold text-violet-800">
-                          Taym the Explorer
+                          {tr("Taym the Explorer", "تيم المستكشف")}
                         </p>
                         <p className="text-xs text-ink-2">
                           {p.earned_at
-                            ? new Date(p.earned_at).toLocaleDateString("en-GB")
+                            ? new Date(p.earned_at).toLocaleDateString(
+                                ar ? "ar-SA-u-ca-gregory" : "en-GB",
+                              )
                             : ""}
                         </p>
                         <div className="mt-3 flex justify-center gap-2">
@@ -601,7 +673,18 @@ export default function Quest() {
                             <button
                               key={name}
                               tabIndex={flipped ? -1 : 0}
-                              aria-label={name + " medal"}
+                              aria-label={
+                                ar
+                                  ? "لون الوسام " +
+                                    {
+                                      gold: "ذهبي",
+                                      rose: "وردي",
+                                      green: "أخضر",
+                                      blue: "أزرق",
+                                      violet: "بنفسجي",
+                                    }[name]
+                                  : name + " medal"
+                              }
                               aria-pressed={
                                 (colors[selected.id] ?? "gold") === name
                               }
@@ -621,7 +704,7 @@ export default function Quest() {
                       </div>
                       <div
                         aria-hidden={!flipped}
-                        className="col-start-1 row-start-1 rounded-2xl bg-violet-50 p-4 pt-10 text-left"
+                        className="col-start-1 row-start-1 rounded-2xl bg-violet-50 p-4 pt-10 text-start"
                         style={{
                           backfaceVisibility: "hidden",
                           WebkitBackfaceVisibility: "hidden",
@@ -630,21 +713,32 @@ export default function Quest() {
                         }}
                       >
                         <h2 className="font-display text-lg font-extrabold">
-                          What I learned
+                          {tr("What I learned", "ماذا تعلّمت؟")}
                         </h2>
-                        <p className="mt-1 text-sm">{selected.description}</p>
+                        <p className="mt-1 text-sm">
+                          {detail(selected, "description")}
+                        </p>
                         {selected.requirements.map((r) => (
                           <p key={r.id} className="mt-2 text-sm leading-snug">
-                            ✓ {r.text}
+                            ✓ {step(r)}
                           </p>
                         ))}
                       </div>
                     </div>
                     <button
                       aria-label={
-                        flipped ? "Show medal" : "Flip to see what I learned"
+                        flipped
+                          ? tr("Show medal", "عرض الوسام")
+                          : tr(
+                              "Flip to see what I learned",
+                              "اقلب الوسام لترى ما تعلّمت",
+                            )
                       }
-                      title={flipped ? "Show medal" : "What I learned"}
+                      title={
+                        flipped
+                          ? tr("Show medal", "عرض الوسام")
+                          : tr("What I learned", "ماذا تعلّمت؟")
+                      }
                       onClick={() => setFlipped((v) => !v)}
                       className="absolute left-2 top-2 grid size-12 place-items-center rounded-full bg-white/90 text-2xl font-bold text-violet-700 shadow-sm"
                     >
@@ -660,12 +754,12 @@ export default function Quest() {
                     }}
                     className="mt-3 w-full rounded-2xl bg-violet-700 p-3 font-bold text-white disabled:opacity-40"
                   >
-                    Done
+                    {tr("Done", "تم")}
                   </button>
                 </div>
               ) : (
                 <>
-                  <div className="flex items-center gap-3 pr-9">
+                  <div className="flex items-center gap-3 pe-9">
                     <BadgeArt
                       id={selected.id}
                       percent={
@@ -677,20 +771,20 @@ export default function Quest() {
                     />
                     <div className="flex-1">
                       <h2 className="font-display text-2xl font-extrabold">
-                        {selected.title}
+                        {title(selected)}
                       </h2>
                       <p className="mt-1 leading-snug">
-                        {selected.description}
+                        {detail(selected, "description")}
                       </p>
                       {p?.status === "in_progress" && (
                         <span className="mt-2 inline-block rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-800">
-                          My current adventure
+                          {tr("My current adventure", "مغامرتي الحالية")}
                         </span>
                       )}
                     </div>
                   </div>
                   <h3 className="mt-3 font-display text-xl font-extrabold">
-                    Your mission
+                    {tr("Your mission", "مهمتك")}
                   </h3>
                   <div className="mt-2 grid gap-2">
                     {selected.requirements.map((r) => (
@@ -711,22 +805,25 @@ export default function Quest() {
                           onChange={() => toggle(r.id)}
                           className="size-7 shrink-0 accent-green"
                         />
-                        <span className="flex-1 leading-snug">{r.text}</span>
+                        <span className="flex-1 leading-snug">{step(r)}</span>
                       </label>
                     ))}
                   </div>
                   <details className="mt-4 rounded-xl border border-line p-3">
                     <summary className="font-bold">
-                      What you need & safety
+                      {tr("What you need & safety", "الأدوات وإرشادات السلامة")}
                     </summary>
-                    <p className="mt-2">{selected.materials}</p>
-                    <p className="mt-2">{selected.safety_notes}</p>
+                    <p className="mt-2">{detail(selected, "materials")}</p>
+                    <p className="mt-2">{detail(selected, "safety_notes")}</p>
                   </details>
                   {!p ? (
                     blocked ? (
                       <div className="mt-3 text-center">
                         <p className="mb-2 text-sm font-semibold text-violet-800">
-                          One adventure at a time!
+                          {tr(
+                            "One adventure at a time!",
+                            "مغامرة واحدة في كل مرة!",
+                          )}
                         </p>
                         <button
                           className="flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 p-3 font-display text-lg font-extrabold text-white shadow-sm"
@@ -736,7 +833,8 @@ export default function Quest() {
                             setFlipped(false);
                           }}
                         >
-                          My current adventure <span aria-hidden="true">→</span>
+                          {tr("My current adventure", "مغامرتي الحالية")}{" "}
+                          <span aria-hidden="true">{ar ? "←" : "→"}</span>
                         </button>
                       </div>
                     ) : (
@@ -745,19 +843,22 @@ export default function Quest() {
                         onClick={() => void save({ action: "start" })}
                         className="mt-3 w-full rounded-2xl bg-violet-700 p-3 font-bold text-white"
                       >
-                        Start adventure
+                        {tr("Start adventure", "ابدأ المغامرة")}
                       </button>
                     )
                   ) : p.status === "awaiting_review" ? (
                     <p className="mt-5 text-center font-bold text-amber-700">
-                      Ready for your parent!
+                      {tr("Ready for your parent!", "جاهزة لمراجعة والديك!")}
                     </p>
                   ) : requesting === selected.id ? (
                     <p
                       role="status"
                       className="mt-5 rounded-2xl bg-violet-100 p-4 text-center text-lg font-bold text-violet-800"
                     >
-                      ✓ Sending to your parent…
+                      {tr(
+                        "✓ Sending to your parent…",
+                        "✓ جارٍ الإرسال إلى والديك…",
+                      )}
                     </p>
                   ) : (
                     <button
@@ -769,7 +870,7 @@ export default function Quest() {
                       onClick={request}
                       className="pp-main mt-5 w-full disabled:opacity-50"
                     >
-                      Ask my parent
+                      {tr("Ask my parent", "أطلب من والديّ المراجعة")}
                     </button>
                   )}
                   {p?.status === "in_progress" && (
@@ -777,28 +878,30 @@ export default function Quest() {
                       {!cancelConfirm && (
                         <button className="pp-alt w-full" onClick={back}>
                           <Mark name="pause" />
-                          Finish later
+                          {tr("Finish later", "أكمل لاحقًا")}
                         </button>
                       )}
                       {cancelConfirm ? (
                         <div className="rounded-xl bg-red-50 p-3">
                           <p>
-                            Cancel this adventure? You will start again from the
-                            beginning.
+                            {tr(
+                              "Cancel this adventure? You will start again from the beginning.",
+                              "هل تريد إلغاء المغامرة؟ ستبدأ من جديد.",
+                            )}
                           </p>
                           <div className="mt-2 flex justify-center gap-2">
                             <button
                               className={kidBtn}
                               onClick={() => setCancelConfirm(false)}
                             >
-                              Keep adventure
+                              {tr("Keep adventure", "متابعة المغامرة")}
                             </button>
                             <button
                               disabled={saving}
                               className="rounded-xl bg-red-700 px-3 py-2 font-bold text-white"
                               onClick={() => void cancelAdventure()}
                             >
-                              Cancel adventure
+                              {tr("Cancel adventure", "إلغاء المغامرة")}
                             </button>
                           </div>
                         </div>
@@ -808,29 +911,35 @@ export default function Quest() {
                           onClick={() => setCancelConfirm(true)}
                           className="text-sm text-red-700 underline"
                         >
-                          Cancel adventure
+                          {tr("Cancel adventure", "إلغاء المغامرة")}
                         </button>
                       )}
                     </div>
                   )}
                   {p?.status === "awaiting_review" && (
                     <div className="mt-4 rounded-2xl border border-indigo-200 p-4">
-                      <h3 className="font-bold">Parent review</h3>
-                      <p className="my-2">{selected.parent_verification}</p>
+                      <h3 className="font-bold">
+                        {tr("Parent review", "مراجعة ولي الأمر")}
+                      </h3>
+                      <p className="my-2">
+                        {detail(selected, "parent_verification")}
+                      </p>
                       <div className="flex flex-wrap gap-2">
                         <button
                           disabled={saving || loading}
                           onClick={() => review(true)}
                           className="rounded-xl bg-green-700 px-4 py-3 font-bold text-white"
                         >
-                          {saving ? "Awarding…" : "Award badge"}
+                          {saving
+                            ? tr("Awarding…", "جارٍ منح الوسام…")
+                            : tr("Award badge", "امنح الوسام")}
                         </button>
                         <button
                           disabled={saving || loading}
                           onClick={() => review(false)}
                           className={kidBtn}
                         >
-                          Try again
+                          {tr("Try again", "حاول مجددًا")}
                         </button>
                       </div>
                     </div>
@@ -848,7 +957,10 @@ export default function Quest() {
               </div>
             ) : (
               <p className="mt-3 rounded-2xl bg-white p-6">
-                Your collection starts with your first adventure!
+                {tr(
+                  "Your collection starts with your first adventure!",
+                  "تبدأ مجموعتك مع مغامرتك الأولى!",
+                )}
               </p>
             )}
           </section>
@@ -857,17 +969,22 @@ export default function Quest() {
             <div className="pp-overview pp-card">
               <div className="pp-total">
                 <Mark name="award" />
-                {earned.length} {earned.length === 1 ? "badge" : "badges"}{" "}
-                earned
+                {ar
+                  ? "الأوسمة المكتسبة: " + earned.length
+                  : earned.length +
+                    (earned.length === 1 ? " badge" : " badges") +
+                    " earned"}
               </div>
               <button onClick={() => setCollection(true)} className="pp-alt">
-                My badges
+                {tr("My badges", "أوسمتي")}
                 <Mark name="arrow" />
               </button>
             </div>
             {!active.length && suggestion && !progress[suggestion.id] && (
               <section>
-                <h2 className="pp-section">Try a new adventure</h2>
+                <h2 className="pp-section">
+                  {tr("Try a new adventure", "جرّب مغامرة جديدة")}
+                </h2>
                 <button
                   onClick={() => {
                     setSelected(suggestion);
@@ -877,18 +994,23 @@ export default function Quest() {
                 >
                   <BadgeArt id={suggestion.id} />
                   <span>
-                    <span className="pp-feature-title">{suggestion.title}</span>
+                    <span className="pp-feature-title">
+                      {title(suggestion)}
+                    </span>
                     <span className="pp-main">
-                      Explore badge
+                      {tr("Explore badge", "اكتشف الوسام")}
                       <Mark name="arrow" />
                     </span>
                   </span>
+                  <Pilot pose="search" />
                 </button>
               </section>
             )}
             {active.length > 0 && (
               <section className="mt-5 space-y-3">
-                <h2 className="pp-section">My current adventure</h2>
+                <h2 className="pp-section">
+                  {tr("My current adventure", "مغامرتي الحالية")}
+                </h2>
                 {active.map((b) => {
                   const state = progress[b.id],
                     done = b.requirements.filter(
@@ -896,6 +1018,13 @@ export default function Quest() {
                         optimistic[b.id + ":" + r.id]?.checked ??
                         state.checked.includes(r.id),
                     ).length,
+                    next = b.requirements.find(
+                      (r) =>
+                        !(
+                          optimistic[b.id + ":" + r.id]?.checked ??
+                          state.checked.includes(r.id)
+                        ),
+                    ),
                     total = b.requirements.length,
                     percent = (100 * done) / Math.max(1, total);
                   return (
@@ -910,11 +1039,11 @@ export default function Quest() {
                     >
                       <BadgeArt id={b.id} percent={percent} />
                       <span className="min-w-0 flex-1">
-                        <span className="pp-feature-title">{b.title}</span>
+                        <span className="pp-feature-title">{title(b)}</span>
                         <span
                           className="mt-2 block h-3 overflow-hidden rounded-full bg-violet-200"
                           role="progressbar"
-                          aria-label="Mission progress"
+                          aria-label={tr("Mission progress", "تقدّم المهمة")}
                           aria-valuemin={0}
                           aria-valuemax={total}
                           aria-valuenow={done}
@@ -926,32 +1055,52 @@ export default function Quest() {
                         </span>
                         <span className="mt-1 block text-sm text-violet-800">
                           {state.status === "awaiting_review"
-                            ? "Ready for your parent!"
-                            : done + " of " + total + " completed"}
+                            ? tr(
+                                "Ready for your parent!",
+                                "جاهزة لمراجعة والديك!",
+                              )
+                            : tr(
+                                done + " of " + total + " completed",
+                                "أنجزت " + done + " من " + total,
+                              )}
                         </span>
+                        {state.status === "in_progress" && (
+                          <span className="pp-next" dir="auto">
+                            {next
+                              ? step(next)
+                              : tr(
+                                  "Ask your parent to review your adventure.",
+                                  "اطلب من أحد والديك مراجعة مغامرتك.",
+                                )}
+                          </span>
+                        )}
                         <span className="pp-main">
                           {state.status === "awaiting_review"
-                            ? "Open adventure"
-                            : "Continue"}
+                            ? tr("Open adventure", "افتح المغامرة")
+                            : tr("Continue", "تابع")}
                           <Mark name="arrow" />
                         </span>
                       </span>
+                      <Pilot pose="map" />
                     </button>
                   );
                 })}
               </section>
             )}
             <section className="mt-5">
-              <h2 className="pp-section">Explore</h2>
+              <h2 className="pp-section">{tr("Explore", "استكشف")}</h2>
               <div
-                aria-label="Filter badges by category"
+                aria-label={tr(
+                  "Filter badges by category",
+                  "تصفية الأوسمة حسب الفئة",
+                )}
                 className="pp-filters"
               >
                 <button
                   aria-pressed={!category}
                   onClick={() => changeCategory(null)}
                 >
-                  All
+                  {tr("All", "الكل")}
                 </button>
                 {catalog.map((g) => {
                   return (
@@ -966,7 +1115,7 @@ export default function Quest() {
                         });
                       }}
                     >
-                      {categories[g.category] ?? g.category}
+                      {copy(g.category, categories[g.category] ?? g.category)}
                     </button>
                   );
                 })}
@@ -1009,18 +1158,18 @@ export default function Quest() {
                   <button
                     className="pp-round disabled:opacity-50"
                     disabled={!currentPage}
-                    aria-label="Previous badges"
+                    aria-label={tr("Previous badges", "الأوسمة السابقة")}
                     onClick={() => showPage(currentPage - 1)}
                   >
                     <Mark name="back" />
                   </button>
                   <span aria-live="polite">
-                    {currentPage + 1} of {pages}
+                    {currentPage + 1} {tr("of", "من")} {pages}
                   </span>
                   <button
                     className="pp-round disabled:opacity-50"
                     disabled={currentPage === pages - 1}
-                    aria-label="Next badges"
+                    aria-label={tr("Next badges", "الأوسمة التالية")}
                     onClick={() => showPage(currentPage + 1)}
                   >
                     <Mark name="arrow" />
@@ -1039,11 +1188,15 @@ export default function Quest() {
               }}
               className="smooth-dialog w-full max-w-sm rounded-3xl bg-white p-6"
             >
-              <h2 className="text-xl font-bold">Parent access</h2>
+              <h2 className="text-xl font-bold">
+                {tr("Parent access", "دخول ولي الأمر")}
+              </h2>
               {
                 <p className="mt-2 text-sm text-ink-2">
-                  Confirm the family password online to authorize badge
-                  approvals.
+                  {tr(
+                    "Confirm the family password online to authorize badge approvals.",
+                    "أدخل كلمة مرور العائلة أثناء الاتصال بالإنترنت لاعتماد الأوسمة.",
+                  )}
                 </p>
               }
               <input
@@ -1053,7 +1206,7 @@ export default function Quest() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="mt-4 w-full rounded-xl border border-line p-3"
-                aria-label="Parent password"
+                aria-label={tr("Parent password", "كلمة مرور ولي الأمر")}
               />
               <div className="mt-4 flex gap-2">
                 <button
@@ -1065,13 +1218,13 @@ export default function Quest() {
                   }}
                   className={kidBtn}
                 >
-                  Cancel
+                  {tr("Cancel", "إلغاء")}
                 </button>
                 <button
                   disabled={saving}
                   className="rounded-xl bg-indigo-600 px-4 text-white"
                 >
-                  Confirm
+                  {tr("Confirm", "تأكيد")}
                 </button>
               </div>
             </form>

@@ -1,4 +1,6 @@
 "use client";
+import { Pilot } from "@/components/Pilot";
+import { useLang } from "@/lib/lang";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Mark, KidTop } from "@/components/KidTop";
@@ -132,7 +134,65 @@ type DBItem = SchoolItem;
 type Plan = SchoolPlan;
 
 const slug = (name: string) => name.toLowerCase().replace(/ /g, "-");
+const subjectNames: Record<string, string> = {
+  Mathematics: "الرياضيات",
+  English: "الإنجليزية",
+  Arabic: "العربية",
+  Science: "العلوم",
+  AI: "الذكاء الاصطناعي",
+  "Islamic Studies": "الدراسات الإسلامية",
+  ANOOS: "أنوس",
+  Art: "الفنون",
+  PE: "الرياضة",
+  HERO: "هيرو",
+};
+const tags: Record<string, string> = {
+  Sun: "الأحد",
+  Mon: "الإثنين",
+  Tue: "الثلاثاء",
+  Wed: "الأربعاء",
+  Thu: "الخميس",
+  Fri: "الجمعة",
+  Sat: "السبت",
+  Lesson: "الدرس",
+  Textbook: "كتاب الطالب",
+  Workbook: "كتاب التمارين",
+  Book: "كتاب",
+  Booklet: "كتيب",
+  Paper: "ورقة",
+  Worksheet: "ورقة عمل",
+  "All week": "طوال الأسبوع",
+  Pages: "صفحات",
+  Page: "صفحة",
+};
+function tagLabel(text: string) {
+  return text
+    .replace(/\b(All week|[A-Za-z]+)\b/g, (w) => tags[w] ?? w)
+    .replace(/\bpp?\./g, "ص");
+}
+function material(i: DBItem) {
+  return (
+    i.notes
+      .replace(/\\n/g, "\n")
+      .replace(/^\s*(?:Materials|الأدوات المطلوبة)\s*:\s*/i, "")
+      .replace(/,{2,}/g, ",")
+      .replace(/,\s*/g, ", ")
+      .trim() || i.title
+  );
+}
+function arabicWeek(start: string) {
+  const format = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+  return format.formatRange(new Date(start), new Date(addDays(start, 4)));
+}
 export default function SchoolV2() {
+  const ar = useLang()[0] === "ar";
+  const tr = (en: string, arabic: string) => (ar ? arabic : en);
+  const nameOf = (subject: string) =>
+    ar ? (subjectNames[subject] ?? subject) : subject;
   const [subject, setSubject] = useState<number | null>(null),
     [checked, setChecked] = useState<string[]>([]),
     [sessions, setSessions] = useState<string[]>([]),
@@ -333,6 +393,9 @@ export default function SchoolV2() {
   const previous = addDays(start, -7),
     selected = subject === null ? null : subjects[subject],
     sessionKey = selected ? sessionKeyFor(start, selected[0]) : "";
+  const packing = items.filter(
+    (i) => i.kind === "material" && i.week_start === start,
+  );
   const own = items.filter((i) => i.subject === selected?.[0]),
     currentPlan = plans.find((p) => p.week_start === start),
     previousPlan = plans.find((p) => p.week_start === previous);
@@ -340,25 +403,25 @@ export default function SchoolV2() {
     work = subjectWork(items, selected?.[0] || "", start);
   const sections = [
     {
-      title: "Last week",
+      title: tr("Last week", "الأسبوع الماضي"),
       key: "review",
       items: work.review,
       checkable: core,
     },
     {
-      title: "This week",
+      title: tr("This week", "هذا الأسبوع"),
       key: "prepare",
       items: work.prepare,
       checkable: core,
     },
     {
-      title: "Homework",
+      title: tr("Homework", "الواجبات"),
       key: "homework",
       items: work.homework,
       checkable: true,
     },
     {
-      title: "Quizzes & exams",
+      title: tr("Quizzes & exams", "الاختبارات"),
       key: "assessment",
       items: work.assessment,
       checkable: true,
@@ -374,17 +437,17 @@ export default function SchoolV2() {
   );
   const summaryCounts = [
     {
-      name: "Lessons",
+      name: tr("Lessons", "دروس متبقية"),
       mark: "prepare",
       keys: totals.filter((k) => k.startsWith("prepare:")),
     },
     {
-      name: "Homework",
+      name: tr("Homework", "واجبات متبقية"),
       mark: "homework",
       keys: totals.filter((k) => k.startsWith("homework:")),
     },
     {
-      name: "Quizzes",
+      name: tr("Quizzes", "اختبارات متبقية"),
       mark: "assessment",
       keys: totals.filter((k) => k.startsWith("assessment:")),
     },
@@ -479,16 +542,17 @@ export default function SchoolV2() {
     "min-h-14 rounded-2xl bg-green px-5 py-3 font-display text-xl font-extrabold text-white shadow-sm disabled:opacity-50";
   const parentButton = <AdminLock />;
   const weekNumber = ready ? schoolWeekNumber(start, plans) : null,
-    dateLabel = ready ? weekLabel(start) : "\u00a0";
+    dateLabel = ready ? (ar ? arabicWeek(start) : weekLabel(start)) : "\u00a0";
 
   const weekControl = (
     <div
       className="flex min-w-0 items-center justify-center gap-4 text-sm font-semibold text-ink-2 sm:text-base"
-      aria-label="School week"
+      data-week=""
+      aria-label={tr("School week", "الأسبوع الدراسي")}
     >
       {parent && (
         <button
-          aria-label="Previous week"
+          aria-label={tr("Previous week", "الأسبوع السابق")}
           className="pp-round disabled:opacity-50"
           disabled={!ready || !hasEarlier || pending.length > 0}
           onClick={() => updateView(subject, offset - 1, true)}
@@ -507,7 +571,9 @@ export default function SchoolV2() {
           className="font-display text-xl font-extrabold tabular-nums text-ink sm:text-[28px]"
           data-pending={!ready || undefined}
         >
-          {weekNumber == null ? "School week" : `Week ${weekNumber}`}
+          {weekNumber == null
+            ? tr("School week", "الأسبوع الدراسي")
+            : tr("Week ", "الأسبوع ") + weekNumber}
         </span>
         <span className="whitespace-nowrap text-sm font-medium tabular-nums text-ink-2 sm:text-lg">
           {dateLabel}
@@ -518,13 +584,13 @@ export default function SchoolV2() {
             className="inline-flex items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-medium text-ink-2"
           >
             <SchoolIcon name="review" cls="h-3 w-3" />
-            Previous week
+            {tr("Previous week", "الأسبوع السابق")}
           </span>
         )}
       </motion.div>
       {parent && (
         <button
-          aria-label="Next week"
+          aria-label={tr("Next week", "الأسبوع التالي")}
           className="pp-round disabled:opacity-50"
           disabled={offset === 0}
           onClick={() => updateView(subject, Math.min(0, offset + 1), true)}
@@ -538,11 +604,11 @@ export default function SchoolV2() {
     <main className="pp pp-school" data-subjects={!selected || undefined}>
       <div className="pp-wrap">
         <KidTop
-          title={selected ? selected[0] : "My School"}
+          title={selected ? nameOf(selected[0]) : tr("My School", "مدرستي")}
           art={selected ? <SubjectMark subject={selected} /> : "school"}
           actions={parentButton}
           back={selected ? back : undefined}
-          backLabel="Back to subjects"
+          backLabel={tr("Back to subjects", "العودة إلى المواد")}
         />
         {weekControl}
         {error && (
@@ -550,14 +616,20 @@ export default function SchoolV2() {
             role="alert"
             className="my-3 rounded-xl bg-red-soft p-3 text-red"
           >
-            {error}{" "}
+            {ar
+              ? error.startsWith("Progress")
+                ? "تعذّر تأكيد الحفظ. تحقق من التقدم وأعد المحاولة."
+                : "تعذّر تحميل الخطة. أعد المحاولة."
+              : error}{" "}
             <button className="underline" onClick={() => void load()}>
-              Retry
+              {tr("Retry", "إعادة المحاولة")}
             </button>
           </div>
         )}
         {!ready && !error && (
-          <p className="p-5 text-center font-semibold">Loading school plans…</p>
+          <p className="p-5 text-center font-semibold">
+            {tr("Loading school plans…", "جارٍ تحميل الخطة الدراسية…")}
+          </p>
         )}
         {ready &&
           (!selected ? (
@@ -571,7 +643,10 @@ export default function SchoolV2() {
                         {s.remaining}
                         <small> / {s.count}</small>
                       </b>
-                      <span>{s.name} left</span>
+                      <span>
+                        {s.name}
+                        {!ar && " left"}
+                      </span>
                     </div>
                   </div>
                 ))}
@@ -584,20 +659,23 @@ export default function SchoolV2() {
                   <WorkMark name="homework" />
                   <span className="min-w-0">
                     <strong>
-                      Due today
-                      {due.length > 1 ? " · " + due.length + " left" : ""}
+                      {tr("Due today", "موعد التسليم اليوم")}
+                      {due.length > 1
+                        ? " · " +
+                          tr(due.length + " left", "المتبقي " + due.length)
+                        : ""}
                     </strong>
                     <span dir="auto" className="line-clamp-2">
                       {itemPresentation(due[0].item).title}
                     </span>
                   </span>
                   <span className="pp-main">
-                    Open
+                    {tr("Open", "افتح")}
                     <Mark name="arrow" />
                   </span>
                 </button>
               )}
-              <h2 className="pp-section">My subjects</h2>
+              <h2 className="pp-section">{tr("My subjects", "موادي")}</h2>
               <div className="pp-grid">
                 {coreSubjects.map((s, i) => {
                   const keys = tasksFor(s[0]),
@@ -606,13 +684,19 @@ export default function SchoolV2() {
                     ? Math.round((100 * (keys.length - left)) / keys.length)
                     : 0;
                   const sw = subjectWork(items, s[0], start);
-                  const detail =
-                    sw.prepare.length +
-                    " lessons, " +
-                    sw.homework.length +
-                    " homework, " +
-                    sw.assessment.length +
-                    " quizzes";
+                  const detail = ar
+                    ? "دروس " +
+                      sw.prepare.length +
+                      "، واجبات " +
+                      sw.homework.length +
+                      "، اختبارات " +
+                      sw.assessment.length
+                    : sw.prepare.length +
+                      " lessons, " +
+                      sw.homework.length +
+                      " homework, " +
+                      sw.assessment.length +
+                      " quizzes";
                   return (
                     <motion.button
                       data-motion-press
@@ -628,15 +712,15 @@ export default function SchoolV2() {
                         <ProgressRing value={pct} />
                       </span>
                       <SubjectMark subject={s} />
-                      <span>{s[0]}</span>
+                      <span>{nameOf(s[0])}</span>
                       <small
                         className={pct === 100 ? "text-green" : "text-ink-2"}
                       >
                         {!keys.length
-                          ? "No tasks"
+                          ? tr("No tasks", "لا توجد مهام")
                           : left
-                            ? left + " left"
-                            : "Done"}
+                            ? tr(left + " left", "المتبقي " + left)
+                            : tr("Done", "تم")}
                       </small>
                     </motion.button>
                   );
@@ -653,10 +737,33 @@ export default function SchoolV2() {
                     className="pp-subject"
                   >
                     <SubjectMark subject={s} />
-                    <span>{s[0]}</span>
+                    <span>{nameOf(s[0])}</span>
                   </motion.button>
                 ))}
               </div>
+              {offset === 0 && (
+                <section className="pp-card pp-pack">
+                  <Pilot pose="pack" />
+                  <div>
+                    <h2>{tr("Pack your bag", "جهّز حقيبتك")}</h2>
+                    {packing.length ? (
+                      packing.map((i) => (
+                        <p key={i.id}>
+                          <strong>{nameOf(i.subject)}</strong> ·{" "}
+                          <bdi>{material(i)}</bdi>
+                        </p>
+                      ))
+                    ) : (
+                      <p>
+                        {tr(
+                          "Ready for another school day?",
+                          "مستعد ليوم دراسي جديد؟",
+                        )}
+                      </p>
+                    )}
+                  </div>
+                </section>
+              )}
             </div>
           ) : (
             <>
@@ -664,7 +771,7 @@ export default function SchoolV2() {
                 <div className="pp-progress">
                   <div
                     role="progressbar"
-                    aria-label="Study progress"
+                    aria-label={tr("Study progress", "تقدم الدراسة")}
                     aria-valuenow={total ? Math.round((done / total) * 100) : 0}
                     aria-valuemin={0}
                     aria-valuemax={100}
@@ -716,12 +823,16 @@ export default function SchoolV2() {
                                 disabled={pending.length > 0}
                                 onClick={() => void checkAll(s.key)}
                                 aria-label={
-                                  (complete ? "Uncheck all " : "Check all ") +
+                                  (complete
+                                    ? tr("Uncheck all ", "إلغاء تحديد كل مهام ")
+                                    : tr("Check all ", "تحديد كل مهام ")) +
                                   s.title
                                 }
                                 aria-pressed={complete}
                                 title={
-                                  (complete ? "Uncheck all " : "Check all ") +
+                                  (complete
+                                    ? tr("Uncheck all ", "إلغاء تحديد كل مهام ")
+                                    : tr("Check all ", "تحديد كل مهام ")) +
                                   s.title
                                 }
                                 className={
@@ -773,7 +884,9 @@ export default function SchoolV2() {
                                     <span
                                       role="img"
                                       aria-label={
-                                        complete ? "Completed" : "Not completed"
+                                        complete
+                                          ? tr("Completed", "مكتمل")
+                                          : tr("Not completed", "غير مكتمل")
                                       }
                                       className={
                                         "mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full sm:h-9 sm:w-9 " +
@@ -799,7 +912,8 @@ export default function SchoolV2() {
                                         role="checkbox"
                                         aria-checked={complete}
                                         aria-label={
-                                          "Complete " + presentation.title
+                                          tr("Complete ", "أنجز ") +
+                                          presentation.title
                                         }
                                         disabled={
                                           offset !== 0 || pending.includes(key)
@@ -869,7 +983,11 @@ export default function SchoolV2() {
                                                     : "bg-white/90 text-ink-2");
                                               return t.href ? (
                                                 <a
-                                                  key={t.text}
+                                                  key={
+                                                    ar
+                                                      ? tagLabel(t.text)
+                                                      : t.text
+                                                  }
                                                   href={t.href}
                                                   target="_blank"
                                                   rel="noopener noreferrer"
@@ -881,15 +999,24 @@ export default function SchoolV2() {
                                                     " underline decoration-current/30 underline-offset-2"
                                                   }
                                                 >
-                                                  {t.text} ↗
+                                                  {ar
+                                                    ? tagLabel(t.text)
+                                                    : t.text}{" "}
+                                                  ↗
                                                 </a>
                                               ) : (
                                                 <span
-                                                  key={t.text}
+                                                  key={
+                                                    ar
+                                                      ? tagLabel(t.text)
+                                                      : t.text
+                                                  }
                                                   dir="auto"
                                                   className={cls}
                                                 >
-                                                  {t.text}
+                                                  {ar
+                                                    ? tagLabel(t.text)
+                                                    : t.text}
                                                 </span>
                                               );
                                             })}
@@ -916,10 +1043,16 @@ export default function SchoolV2() {
                                 <button
                                   type="button"
                                   aria-label={
-                                    "Teacher notes for " +
+                                    tr(
+                                      "Teacher notes for ",
+                                      "ملاحظات المعلّم حول ",
+                                    ) +
                                     i.title +
                                     (parent && needsReview(i)
-                                      ? " · Source needs review"
+                                      ? tr(
+                                          " · Source needs review",
+                                          " · المصدر بحاجة إلى مراجعة",
+                                        )
                                       : "")
                                   }
                                   onClick={(e) => {
@@ -933,7 +1066,10 @@ export default function SchoolV2() {
                                   <SchoolIcon name="notes" cls="size-6" />
                                   {parent && needsReview(i) && (
                                     <span
-                                      title="Source needs review"
+                                      title={tr(
+                                        "Source needs review",
+                                        "المصدر بحاجة إلى مراجعة",
+                                      )}
                                       className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-orange ring-2 ring-white"
                                     />
                                   )}
@@ -950,7 +1086,10 @@ export default function SchoolV2() {
                             key="unavailable"
                             className="mt-2 text-sm text-ink-2"
                           >
-                            Weekly plan not available.
+                            {tr(
+                              "Weekly plan not available.",
+                              "الخطة الأسبوعية غير متاحة.",
+                            )}
                           </p>
                         )}
                     </motion.section>
@@ -962,7 +1101,7 @@ export default function SchoolV2() {
               ).length > 0 && (
                 <section className="mt-4 rounded-2xl border border-line/60 bg-paper p-4 sm:p-5">
                   <h2 className="font-display text-xl font-extrabold text-ink-2">
-                    Bring to School
+                    {tr("Bring to School", "أحضر إلى المدرسة")}
                   </h2>
                   {own
                     .filter(
@@ -974,15 +1113,7 @@ export default function SchoolV2() {
                         dir="auto"
                         className="mt-2 whitespace-pre-wrap text-base font-medium leading-relaxed text-ink-2"
                       >
-                        {i.notes
-                          .replace(/\\n/g, "\n")
-                          .replace(
-                            /^\s*(?:Materials|الأدوات المطلوبة)\s*:\s*/i,
-                            "",
-                          )
-                          .replace(/,{2,}/g, ",")
-                          .replace(/,\s*/g, ", ")
-                          .trim() || i.title}
+                        {material(i)}
                       </p>
                     ))}
                 </section>
@@ -1007,47 +1138,55 @@ export default function SchoolV2() {
                       <Mark name="pause" />
                     )}
                     {offset !== 0 || !total
-                      ? "Back"
+                      ? tr("Back", "رجوع")
                       : subject !== null && subjectComplete(subject)
-                        ? "Done"
+                        ? tr("Done", "تم")
                         : allChecked
-                          ? "Complete"
-                          : "Finish Later"}
+                          ? tr("Complete", "إنهاء")
+                          : tr("Finish Later", "أكمل لاحقًا")}
                   </motion.button>
                 </div>
                 <div
                   className="flex shrink-0 items-center justify-end gap-2"
-                  aria-label="Weekly plan attachments"
+                  aria-label={tr(
+                    "Weekly plan attachments",
+                    "مرفقات الخطة الأسبوعية",
+                  )}
                 >
                   {[previousPlan, currentPlan].map((plan, index) => (
                     <WeekAttachment
                       key={index}
                       plan={plan}
-                      week={index === 0 ? "Last week" : "This week"}
+                      week={
+                        index === 0
+                          ? tr("Last week", "الأسبوع الماضي")
+                          : tr("This week", "هذا الأسبوع")
+                      }
                     />
                   ))}
                   {parent && (
                     <button
                       type="button"
-                      aria-label="Import comments"
-                      title="Import comments"
+                      aria-label={tr("Import comments", "ملاحظات الاستيراد")}
+                      title={tr("Import comments", "ملاحظات الاستيراد")}
                       className={"relative " + attachmentClass}
                       onClick={() =>
                         setNote(
                           lesson(
                             "review",
-                            "Import review",
+                            tr("Import review", "مراجعة الاستيراد"),
                             "",
                             "",
                             reviewComments
                               .map(
                                 (p) =>
-                                  "Week " +
+                                  tr("Week ", "الأسبوع ") +
                                   p.week +
                                   "\n" +
                                   p.comments.join("\n"),
                               )
-                              .join("\n\n") || "No import comments.",
+                              .join("\n\n") ||
+                              tr("No import comments.", "لا توجد ملاحظات."),
                           ),
                         )
                       }
@@ -1080,7 +1219,7 @@ export default function SchoolV2() {
               <motion.section
                 role="dialog"
                 aria-modal="true"
-                aria-label="Teacher notes"
+                aria-label={tr("Teacher notes", "ملاحظات المعلّم")}
                 initial={{
                   scale: reduced ? 1 : 0.985,
                   y: reduced ? 0 : 8,
@@ -1102,7 +1241,9 @@ export default function SchoolV2() {
                 >
                   <SchoolIcon name="notes" cls="h-6 w-6" />
                   <h2 className="font-display text-xl font-extrabold">
-                    {note.id === "review" ? "Import comments" : "Teacher notes"}
+                    {note.id === "review"
+                      ? tr("Import comments", "ملاحظات الاستيراد")
+                      : tr("Teacher notes", "ملاحظات المعلّم")}
                   </h2>
                 </div>
                 <h3
@@ -1135,12 +1276,19 @@ export default function SchoolV2() {
                   {celebration.weekly ? "🏆" : "🎉"}
                 </div>
                 <h2 className="mt-2 font-display text-2xl font-extrabold text-green">
-                  {celebration.weekly ? "Congratulations!" : "Well done!"}
+                  {celebration.weekly
+                    ? tr("Congratulations!", "مبروك!")
+                    : tr("Well done!", "أحسنت!")}
                 </h2>
                 <p className="mt-2 text-lg font-semibold">
                   {celebration.weekly
-                    ? "You finished studying this week!"
-                    : "You finished " + celebration.name + "!"}
+                    ? tr(
+                        "You finished studying this week!",
+                        "أنهيت دراسة هذا الأسبوع!",
+                      )
+                    : tr("You finished ", "أنهيت ") +
+                      nameOf(celebration.name) +
+                      "!"}
                 </p>
               </div>
             </motion.div>
@@ -1167,10 +1315,19 @@ function WeekAttachment({
         href = url.href;
     } catch {}
   }
-  const label = plan
-    ? `Week ${plan.week_number} plan (${week})`
-    : `${week} plan not available`;
-  const text = plan ? `W${plan.week_number}` : "W—";
+  const ar = useLang()[0] === "ar";
+  const label = ar
+    ? plan
+      ? "خطة الأسبوع " + plan.week_number + " (" + week + ")"
+      : "خطة " + week + " غير متاحة"
+    : plan
+      ? `Week ${plan.week_number} plan (${week})`
+      : `${week} plan not available`;
+  const text = ar
+    ? "أ" + (plan?.week_number ?? "—")
+    : plan
+      ? `W${plan.week_number}`
+      : "W—";
   return href ? (
     <a
       className={attachmentClass}
@@ -1241,7 +1398,11 @@ function ProgressRing({ value }: { value: number }) {
   return (
     <span
       role="img"
-      aria-label={value + " percent complete"}
+      aria-label={
+        useLang()[0] === "ar"
+          ? "أنجزت " + value + "٪"
+          : value + " percent complete"
+      }
       className="block size-5 sm:size-7"
     >
       <svg viewBox="0 0 32 32" className="h-full w-full" aria-hidden="true">

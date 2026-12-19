@@ -1,4 +1,5 @@
 "use client";
+import { Pilot } from "@/components/Pilot";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Mark, KidTop, kidBtn } from "@/components/KidTop";
@@ -322,6 +323,9 @@ function DifficultyMark({
     </span>
   );
 }
+// Only the current authenticated session knows which page was last saved.
+// Older rows have no page-update timestamp. Do not persist reading history locally.
+const readingPlace = new WeakMap<import("@/lib/launch").SessionScope, string>();
 export default function Books() {
   const [lang] = useLang();
   const tr = useCallback(
@@ -341,7 +345,7 @@ export default function Books() {
   }, [spark]);
   const [books, setBooks] = useState<Book[]>([]),
     [loading, setLoading] = useState(true),
-    [error, setError] = useState(""),
+    [errorText, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"home" | "new" | "read">("home"),
     [selected, setSelected] = useState<Book | null>(null),
@@ -391,6 +395,11 @@ export default function Books() {
   }
   const draftId = useRef("");
   const saving = useRef(false);
+  const loadError = "Could not load all books or covers. Please try again.";
+  const error =
+    errorText === loadError
+      ? tr(loadError, "تعذر تحميل بعض الكتب أو الأغلفة، حاول مرة أخرى.")
+      : errorText;
   const load = useCallback(
     async (refresh = true) => {
       if (!scope) return;
@@ -417,18 +426,12 @@ export default function Books() {
         if (rows.some((b) => b.cover_path && !links.has(b.cover_path)))
           throw Error("Missing photo");
       } catch {
-        if (request.current === id)
-          setError(
-            tr(
-              "Could not load all books or covers. Please try again.",
-              "تعذر تحميل بعض الكتب أو الأغلفة، حاول مرة أخرى.",
-            ),
-          );
+        if (request.current === id) setError(loadError);
       } finally {
         if (request.current === id) setLoading(false);
       }
     },
-    [tr, scope],
+    [scope],
   );
   useEffect(() => {
     setBooks([]);
@@ -843,12 +846,12 @@ export default function Books() {
         .eq("id", b.id)
         .eq("revision", b.revision)
         .eq("current_page", b.current_page);
-      const { data, error } = await (
-        returning
-          ? write.not("completed_at", "is", null)
-          : write.is("completed_at", null)
+      const { data, error } = await (returning
+        ? write.not("completed_at", "is", null)
+        : write.is("completed_at", null)
       ).select("id");
       if (error || !data?.length) throw Error("Update failed");
+      readingPlace.set(scope, b.id);
       setReopen(false);
       setSelected(null);
       setMode("home");
@@ -907,6 +910,8 @@ export default function Books() {
       );
       if (error || updated?.current_page !== Number(page))
         throw Error("Save failed");
+      if (scope && updated.current_page !== selected.current_page)
+        readingPlace.set(scope, selected.id);
       if (
         Number(page) === selected.total_pages &&
         selected.current_page !== selected.total_pages
@@ -1013,6 +1018,11 @@ export default function Books() {
   }
   const { done, active, fresh } = firstShelves(books);
   const isNew = selected && isNewBook(selected);
+  const lastBook = scope && readingPlace.get(scope);
+  const companion =
+    active.find((b) => b.id === lastBook) ??
+    active.find((b) => b.current_page > 0) ??
+    active[0];
   const group = selected?.completed_at ? done : isNew ? fresh : active;
   const index = group.findIndex((b) => b.id === selected?.id);
   const pct = selected
@@ -1195,7 +1205,7 @@ export default function Books() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <h3 className="line-clamp-2 font-display text-xl font-extrabold">
-                          {b.title}
+                          <bdi>{b.title}</bdi>
                         </h3>
                         <div className="mt-1 flex items-center justify-between gap-2 text-sm">
                           <span>
@@ -1227,6 +1237,7 @@ export default function Books() {
                           <Mark name="arrow" />
                         </span>
                       </div>
+                      {companion === b && <Pilot pose="read" />}
                     </button>
                   )}
                 />
@@ -2059,19 +2070,25 @@ export default function Books() {
               animate={{ scale: 1 }}
               className="grid max-h-[95dvh] w-full max-w-sm gap-3 overflow-y-auto rounded-3xl bg-white p-5 text-center shadow-xl"
             >
-              <div className="rounded-2xl bg-green-soft p-3">
-                <div className="text-4xl">🏆</div>
-                <h2 className="font-display text-2xl font-extrabold text-green">
-                  {editRating
-                    ? tr("Edit completion details", "تعديل تفاصيل الإنجاز")
-                    : tr("Great reading!", "قراءة رائعة!")}
-                </h2>
-                {ratingBook && (
-                  <p className="text-sm font-semibold text-ink">
-                    {ratingBook.title} · {ratingBook.total_pages}{" "}
-                    {tr("pages", "صفحة")}
-                  </p>
-                )}
+              <div
+                className={
+                  editRating ? "rounded-2xl bg-green-soft p-3" : "pp-finish"
+                }
+              >
+                <div>
+                  <h2 className="font-display text-2xl font-extrabold">
+                    {editRating
+                      ? tr("Edit completion details", "تعديل تفاصيل الإنجاز")
+                      : tr("Great reading!", "قراءة رائعة!")}
+                  </h2>
+                  {ratingBook && (
+                    <p className="mt-1 font-semibold">
+                      <bdi>{ratingBook.title}</bdi> · {ratingBook.total_pages}{" "}
+                      {tr("pages", "صفحة")}
+                    </p>
+                  )}
+                </div>
+                {!editRating && <Pilot pose="star" />}
               </div>
               <p className="font-bold">{tr("Did you like it?", "هل أعجبك؟")}</p>
               <div className="flex justify-center gap-1">
@@ -2079,7 +2096,7 @@ export default function Books() {
                   <button
                     type="button"
                     key={n}
-                    aria-label={n + " hearts"}
+                    aria-label={tr(n + " hearts", "الإعجاب " + n + " من 5")}
                     aria-pressed={hearts === n}
                     onClick={() => setHearts(n)}
                     className="grid min-h-12 min-w-10 place-items-center active:scale-[.98]"

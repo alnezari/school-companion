@@ -130,16 +130,21 @@ export default function LoginPage() {
             <p className="text-ink-2 mt-1 mb-6">
               Family sign in · تسجيل دخول العائلة
             </p>
-            <label className="block text-sm font-medium mb-1">Email</label>
+            <label className="block text-sm font-medium mb-1">
+              {lang === "ar" ? "البريد الإلكتروني" : "Email"}
+            </label>
             <input
               className="w-full border border-line rounded-xl px-3 py-2 mb-4"
+              dir="ltr"
               type="email"
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
             />
-            <label className="block text-sm font-medium mb-1">Password</label>
+            <label className="block text-sm font-medium mb-1">
+              {lang === "ar" ? "كلمة المرور" : "Password"}
+            </label>
             <input
               className="w-full border border-line rounded-xl px-3 py-2 mb-4"
               type="password"
