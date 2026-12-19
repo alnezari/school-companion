@@ -13,7 +13,7 @@ import {
 import type { SessionScope } from "@/lib/launch";
 import { supabase } from "@/lib/supabase/client";
 import { AdminPin } from "./AdminPin";
-import { ADMIN_COOKIE } from "@/lib/admin";
+import { ADMIN_COOKIE, UNLOCK_COOKIE } from "@/lib/admin";
 import { Mark } from "./KidTop";
 
 const Mode = createContext({
@@ -41,7 +41,17 @@ function verifiedDevice(id: string) {
     return false;
   }
 }
+function rotateUnlock(open: boolean) {
+  document.cookie =
+    UNLOCK_COOKIE +
+    "=" +
+    (open ? crypto.randomUUID() : "") +
+    "; Path=/; SameSite=Strict; Max-Age=" +
+    (open ? 31536000 : 0) +
+    (location.protocol === "https:" ? "; Secure" : "");
+}
 function remember(id: string) {
+  rotateUnlock(!!id);
   document.cookie =
     ADMIN_COOKIE +
     "=" +
@@ -86,7 +96,15 @@ export function AdminMode({ children }: { children: ReactNode }) {
       }
       active.current = id;
       setUser(id);
-      setUnlocked(verifiedDevice(id));
+      const open = verifiedDevice(id);
+      if (
+        open &&
+        !document.cookie
+          .split("; ")
+          .some((c) => c.startsWith(UNLOCK_COOKIE + "="))
+      )
+        rotateUnlock(true);
+      setUnlocked(open);
       if (!id || event === "USER_UPDATED") setPrompt(false);
     });
     return () => subscription.unsubscribe();

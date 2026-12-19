@@ -26,3 +26,4 @@ export async function pinVerifier(
   );
   return salt + "." + btoa(String.fromCharCode(...new Uint8Array(bits)));
 }
+export const UNLOCK_COOKIE = "taym_unlock_epoch";

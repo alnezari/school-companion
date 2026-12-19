@@ -17,8 +17,8 @@ test("Arabic Quest covers every category, badge, step and review", () => {
     for (const badge of group.badges) {
       check(badge.id);
       for (const requirement of badge.requirements) check(requirement.id);
-      if (messages[badge.id + "-goal"]) {
-        check(badge.id + "-goal");
+      check(badge.id + "-goal");
+      if (!messages[badge.id + "-description"]) {
         assert.match(
           badge.safety_notes,
           /^Adult supervision (for experiments|for outings|as appropriate)/,

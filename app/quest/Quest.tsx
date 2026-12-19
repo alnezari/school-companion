@@ -1,5 +1,7 @@
 "use client";
-import { Pilot } from "@/components/Pilot";
+import { adventures, type Progress } from "@/lib/quest/read";
+import type { SessionScope } from "@/lib/launch";
+import { Pilot, Celebration } from "@/components/Pilot";
 import { useLang } from "@/lib/lang";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { Mark, KidTop, kidBtn } from "@/components/KidTop";
@@ -38,11 +40,6 @@ const categories: Record<string, string> = {
   community: "Community",
 };
 type Badge = (typeof catalog)[number]["badges"][number];
-type Progress = {
-  checked: string[];
-  status: "in_progress" | "awaiting_review" | "earned";
-  earned_at?: string | null;
-};
 const PAGE_SIZE = 12;
 const all = catalog.flatMap((c) => c.badges);
 const medals: Record<string, [string, string]> = {
@@ -112,7 +109,7 @@ function BadgeArt({
     </span>
   );
 }
-async function action(body: Record<string, unknown>) {
+async function post(body: Record<string, unknown>) {
   const response = await fetch("/api/quest", {
     method: "POST",
     keepalive: body.action === "toggle_batch",
@@ -120,10 +117,29 @@ async function action(body: Record<string, unknown>) {
     body: JSON.stringify(body),
   });
   const data = await response.json();
+  if (data.confirm) return data;
   if (!response.ok) throw Error(data.error || "Could not save progress.");
   return data;
 }
-export default function Quest() {
+export default function Quest({ scope }: { scope: SessionScope }) {
+  const [until, setUntil] = useState(0),
+    [retry, setRetry] = useState(false);
+  const [revisit, setRevisit] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const action = useCallback(
+    async (body: Record<string, unknown>) => {
+      adventures.invalidate(scope);
+      try {
+        const data = await post(body);
+        if (data.reviewUntil !== undefined) setUntil(data.reviewUntil);
+        return data;
+      } finally {
+        adventures.invalidate(scope);
+      }
+    },
+    [scope],
+  );
+
   const [lang] = useLang();
   const ar = lang === "ar";
   const tr = (en: string, arabic: string) => (ar ? arabic : en);
@@ -148,19 +164,13 @@ export default function Quest() {
   }
   function detail(
     b: Badge,
-    field: "description" | "materials" | "safety_notes" | "parent_verification",
+    field: "description" | "materials" | "safety_notes",
   ) {
     if (!ar || !arabic?.[b.id]) return copy(b.id + "-" + field, b[field]);
     const exact = arabic[b.id + "-" + field];
     if (exact) return exact;
     const goal = arabic[b.id + "-goal"];
     if (field === "description") return "هدفك في هذه المغامرة هو " + goal + ".";
-    if (field === "parent_verification")
-      return (
-        "تأكّد من إنجاز النشاط وقدرة الطفل على " +
-        goal +
-        ". اقبل الشرح بكلماته أو الرسم أو النموذج، وساعده عند الحاجة. لا تقيّم شخصيته أو مشاعره أو ثقته بنفسه."
-      );
     if (field === "materials")
       return "استخدم الأدوات المنزلية أو المواد الفنية أو البطاقات المذكورة في الخطوات. يتولى شخص بالغ تجهيز الأدوات.";
     if (b.safety_notes.includes("role-play"))
@@ -179,8 +189,7 @@ export default function Quest() {
   const sliderRef = useRef<HTMLDivElement>(null),
     restorePage = useRef(0);
   const [suggestion, setSuggestion] = useState<Badge | null>(null),
-    [cancelConfirm, setCancelConfirm] = useState(false),
-    [chosen, setChosen] = useState(false);
+    [cancelConfirm, setCancelConfirm] = useState(false);
   const [colors, setColors] = useState<Record<string, string>>({}),
     [flipped, setFlipped] = useState(false);
   const [approval, setApproval] = useState<boolean | null>(null),
@@ -198,7 +207,9 @@ export default function Quest() {
   const currentPage = Math.min(page, pages - 1);
   const blocked = !!selected && !p && active.length > 0;
   function back() {
-    if (celebrate) return;
+    if (celebrate || pending.current) return;
+    setRetry(false);
+    setRevisit("");
     if (selected) {
       setSelected(null);
       setFlipped(false);
@@ -230,20 +241,25 @@ export default function Quest() {
       false
     );
   }
-  const load = useCallback(async () => {
-    setLoading(true);
-    setSaveError("");
-    try {
-      const response = await fetch("/api/quest", { cache: "no-store" });
-      const data = await response.json();
-      if (!response.ok) throw Error(data.error || "Could not load progress.");
-      setProgress(data.progress);
-    } catch (e) {
-      setSaveError(e instanceof Error ? e.message : "Could not load progress.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    async (fresh = false) => {
+      setLoading(true);
+      setSaveError("");
+      try {
+        const data = await adventures.read(scope, fresh);
+        setProgress(data.progress);
+        setUntil(data.reviewUntil || 0);
+        setLoaded(true);
+      } catch (e) {
+        setSaveError(
+          e instanceof Error ? e.message : "Could not load progress.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [scope],
+  );
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const cat = params.get("category");
@@ -266,11 +282,11 @@ export default function Quest() {
     setNavReady(true);
   }, []);
   useEffect(() => {
-    if (loading || (suggestion && !progress[suggestion.id])) return;
+    if (!loaded || loading || (suggestion && !progress[suggestion.id])) return;
     const options = all.filter((b) => !progress[b.id]);
     if (options.length)
       setSuggestion(options[Math.floor(Math.random() * options.length)]);
-  }, [loading, progress, suggestion]);
+  }, [loaded, loading, progress, suggestion]);
   useEffect(() => {
     if (!navReady) return;
     const q = new URLSearchParams();
@@ -333,10 +349,16 @@ export default function Quest() {
     setSaveError("");
     try {
       const data = await action({ ...body, badgeId: selected.id });
+      if (data.confirm) {
+        setUntil(0);
+        setApproval(award);
+        return;
+      }
+      setRetry(false);
+      setRevisit("");
       setProgress((v) => ({ ...v, [selected.id]: data.progress }));
       if (award) {
         setCelebrate(true);
-        setChosen(false);
         setFlipped(false);
       }
     } catch (e) {
@@ -388,7 +410,7 @@ export default function Quest() {
         }
       });
     }
-  }, []);
+  }, [action]);
   useEffect(() => {
     const pendingFlush = () => flush();
     window.addEventListener("pagehide", pendingFlush);
@@ -488,14 +510,19 @@ export default function Quest() {
 
   function review(approve: boolean) {
     if (p?.status !== "awaiting_review") return;
-    setApproval(approve);
+    if (until > Date.now())
+      void save({ action: approve ? "approve" : "return", revisit }, approve);
+    else setApproval(approve);
   }
   async function confirmReview() {
     if (approval === null || !password) return;
     const approve = approval;
     setApproval(null);
     setPassword("");
-    await save({ action: approve ? "approve" : "return", password }, approve);
+    await save(
+      { action: approve ? "approve" : "return", password, revisit },
+      approve,
+    );
   }
   function tile(b: Badge) {
     const state = progress[b.id],
@@ -570,10 +597,18 @@ export default function Quest() {
             </button>
           </p>
         )}
-        {(loading || (ar && !arabic)) && (
-          <p role="status" className="mt-3">
-            {tr("Loading adventures…", "جارٍ تحميل المغامرات…")}
-          </p>
+        {!loaded && (
+          <>
+            <div className="pp-overview pp-card" role="status">
+              {loading
+                ? tr("Loading adventures…", "جارٍ تحميل المغامرات…")
+                : tr("Progress unavailable", "التقدّم غير متاح")}
+            </div>
+            <div
+              className="pp-feature pp-card pp-placeholder"
+              aria-hidden="true"
+            />
+          </>
         )}
         {saveError && (
           <div
@@ -585,14 +620,14 @@ export default function Quest() {
               : saveError}{" "}
             <button
               disabled={saving}
-              onClick={() => void load()}
+              onClick={() => void load(true)}
               className="underline"
             >
               {tr("Reload", "إعادة التحميل")}
             </button>
           </div>
         )}
-        {selected && (
+        {loaded && selected && (
           <div
             className="smooth-backdrop fixed inset-0 z-40 flex items-center justify-center bg-black/45 p-4"
             onClick={back}
@@ -602,7 +637,7 @@ export default function Quest() {
               aria-modal="true"
               aria-label={title(selected)}
               onClick={(e) => e.stopPropagation()}
-              className={`smooth-dialog relative max-h-[94dvh] w-full overflow-y-auto rounded-3xl bg-white p-4 shadow-xl ${p?.status === "earned" ? "max-w-sm" : "max-w-2xl sm:p-6"}`}
+              className={`smooth-dialog relative max-h-[94dvh] w-full overflow-y-auto rounded-3xl bg-white p-4 shadow-xl ${p?.status === "earned" ? "max-w-sm" : p?.status === "awaiting_review" ? "max-w-lg sm:p-6" : "max-w-2xl sm:p-6"}`}
             >
               {!celebrate && (
                 <button
@@ -623,7 +658,99 @@ export default function Quest() {
                     : saveError}
                 </p>
               )}
-              {p?.status === "earned" ? (
+              {celebrate ? (
+                <div className="grid gap-4 text-center">
+                  <Celebration heading={tr("Badge earned!", "حصلت على وسام!")}>
+                    {title(selected)}
+                  </Celebration>
+                  <BadgeArt id={selected.id} earned />
+                  <strong>{tr("Saved in My badges", "حُفظ في أوسمتي")}</strong>
+                  <button
+                    className="pp-main"
+                    onClick={() => {
+                      setCelebrate(false);
+                      setSelected(null);
+                    }}
+                  >
+                    {tr("Done", "تم")}
+                  </button>
+                </div>
+              ) : p?.status === "awaiting_review" ? (
+                <div className="pp-review">
+                  <h2>{tr("Parent review", "مراجعة ولي الأمر")}</h2>
+                  <div className="flex items-center gap-4">
+                    <BadgeArt compact id={selected.id} percent={100} />
+                    <div className="flex-1">
+                      <h3>{title(selected)}</h3>
+                      <p className="text-green font-bold">
+                        {tr("All steps complete", "اكتملت كل الخطوات")}
+                      </p>
+                    </div>
+                  </div>
+                  {retry ? (
+                    <fieldset>
+                      <legend>
+                        {tr(
+                          "Which step needs another try?",
+                          "أي خطوة تحتاج إلى محاولة أخرى؟",
+                        )}
+                      </legend>
+                      {selected.requirements.map((r) => (
+                        <label key={r.id}>
+                          <input
+                            type="radio"
+                            name="step"
+                            checked={revisit === r.id}
+                            onChange={() => setRevisit(r.id)}
+                          />
+                          {step(r)}
+                        </label>
+                      ))}
+                    </fieldset>
+                  ) : (
+                    <p className="pp-prompt">
+                      {selected.id === "arts-rhythm-explorer"
+                        ? tr(
+                            "Can Taym clap the rhythm and show you which part repeats?",
+                            "هل يستطيع تيم التصفيق بالإيقاع وتوضيح الجزء المتكرّر؟",
+                          )
+                        : ar && arabic?.[selected.id + "-goal"]
+                          ? "هل يستطيع تيم " +
+                            arabic[selected.id + "-goal"] +
+                            "؟"
+                          : "Can Taym " +
+                            selected.learning_outcome[0].toLowerCase() +
+                            selected.learning_outcome.slice(1) +
+                            "?"}
+                    </p>
+                  )}
+                  <div className="pp-decide">
+                    <button
+                      className="pp-alt"
+                      disabled={saving}
+                      onClick={() => {
+                        setRetry(!retry);
+                        setRevisit("");
+                      }}
+                    >
+                      {retry
+                        ? tr("Back", "رجوع")
+                        : tr("Try again", "حاول مجددًا")}
+                    </button>
+                    <button
+                      className="pp-main"
+                      disabled={saving || (retry && !revisit)}
+                      onClick={() => review(!retry)}
+                    >
+                      {saving
+                        ? tr("Saving…", "جارٍ الحفظ…")
+                        : retry
+                          ? tr("Return step", "أعد الخطوة")
+                          : tr("Award badge", "امنح الوسام")}
+                    </button>
+                  </div>
+                </div>
+              ) : p?.status === "earned" ? (
                 <div className="text-center">
                   <div className="relative" style={{ perspective: 1000 }}>
                     <div
@@ -645,9 +772,7 @@ export default function Quest() {
                         }}
                       >
                         <p className="mb-2 font-display font-bold text-violet-800">
-                          {celebrate
-                            ? tr("You did it!", "أحسنت!")
-                            : tr("Achievement unlocked", "إنجاز جديد")}
+                          {tr("Achievement unlocked", "إنجاز جديد")}
                         </p>
                         <BadgeArt
                           id={selected.id}
@@ -690,7 +815,6 @@ export default function Quest() {
                               }
                               onClick={() => {
                                 chooseColor(selected.id, name);
-                                setChosen(true);
                               }}
                               className="h-9 w-9 rounded-full border-2 border-white shadow ring-1 ring-slate-300 text-white"
                               style={{ background: c[0] }}
@@ -746,7 +870,6 @@ export default function Quest() {
                     </button>
                   </div>
                   <button
-                    disabled={celebrate && !chosen}
                     onClick={() => {
                       setCelebrate(false);
                       setSelected(null);
@@ -799,8 +922,7 @@ export default function Quest() {
                             loading ||
                             !p ||
                             blocked ||
-                            requesting === selected.id ||
-                            p?.status === "awaiting_review"
+                            requesting === selected.id
                           }
                           onChange={() => toggle(r.id)}
                           className="size-7 shrink-0 accent-green"
@@ -846,19 +968,12 @@ export default function Quest() {
                         {tr("Start adventure", "ابدأ المغامرة")}
                       </button>
                     )
-                  ) : p.status === "awaiting_review" ? (
-                    <p className="mt-5 text-center font-bold text-amber-700">
-                      {tr("Ready for your parent!", "جاهزة لمراجعة والديك!")}
-                    </p>
                   ) : requesting === selected.id ? (
                     <p
                       role="status"
                       className="mt-5 rounded-2xl bg-violet-100 p-4 text-center text-lg font-bold text-violet-800"
                     >
-                      {tr(
-                        "✓ Sending to your parent…",
-                        "✓ جارٍ الإرسال إلى والديك…",
-                      )}
+                      {tr("Saving…", "جارٍ الحفظ…")}
                     </p>
                   ) : (
                     <button
@@ -870,7 +985,7 @@ export default function Quest() {
                       onClick={request}
                       className="pp-main mt-5 w-full disabled:opacity-50"
                     >
-                      {tr("Ask my parent", "أطلب من والديّ المراجعة")}
+                      {tr("Show a parent", "أرِ والديك")}
                     </button>
                   )}
                   {p?.status === "in_progress" && (
@@ -916,269 +1031,242 @@ export default function Quest() {
                       )}
                     </div>
                   )}
-                  {p?.status === "awaiting_review" && (
-                    <div className="mt-4 rounded-2xl border border-indigo-200 p-4">
-                      <h3 className="font-bold">
-                        {tr("Parent review", "مراجعة ولي الأمر")}
-                      </h3>
-                      <p className="my-2">
-                        {detail(selected, "parent_verification")}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          disabled={saving || loading}
-                          onClick={() => review(true)}
-                          className="rounded-xl bg-green-700 px-4 py-3 font-bold text-white"
-                        >
-                          {saving
-                            ? tr("Awarding…", "جارٍ منح الوسام…")
-                            : tr("Award badge", "امنح الوسام")}
-                        </button>
-                        <button
-                          disabled={saving || loading}
-                          onClick={() => review(false)}
-                          className={kidBtn}
-                        >
-                          {tr("Try again", "حاول مجددًا")}
-                        </button>
-                      </div>
-                    </div>
-                  )}
                 </>
               )}
             </section>
           </div>
         )}
-        {collection ? (
-          <section className="mt-5">
-            {earned.length ? (
-              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {earned.map(tile)}
-              </div>
-            ) : (
-              <p className="mt-3 rounded-2xl bg-white p-6">
-                {tr(
-                  "Your collection starts with your first adventure!",
-                  "تبدأ مجموعتك مع مغامرتك الأولى!",
-                )}
-              </p>
-            )}
-          </section>
-        ) : (
-          <>
-            <div className="pp-overview pp-card">
-              <div className="pp-total">
-                <Mark name="award" />
-                {ar
-                  ? "الأوسمة المكتسبة: " + earned.length
-                  : earned.length +
-                    (earned.length === 1 ? " badge" : " badges") +
-                    " earned"}
-              </div>
-              <button onClick={() => setCollection(true)} className="pp-alt">
-                {tr("My badges", "أوسمتي")}
-                <Mark name="arrow" />
-              </button>
-            </div>
-            {!active.length && suggestion && !progress[suggestion.id] && (
-              <section>
-                <h2 className="pp-section">
-                  {tr("Try a new adventure", "جرّب مغامرة جديدة")}
-                </h2>
-                <button
-                  onClick={() => {
-                    setSelected(suggestion);
-                    setFlipped(false);
-                  }}
-                  className="pp-feature pp-card"
-                >
-                  <BadgeArt id={suggestion.id} />
-                  <span>
-                    <span className="pp-feature-title">
-                      {title(suggestion)}
-                    </span>
-                    <span className="pp-main">
-                      {tr("Explore badge", "اكتشف الوسام")}
-                      <Mark name="arrow" />
-                    </span>
-                  </span>
-                  <Pilot pose="search" />
-                </button>
-              </section>
-            )}
-            {active.length > 0 && (
-              <section className="mt-5 space-y-3">
-                <h2 className="pp-section">
-                  {tr("My current adventure", "مغامرتي الحالية")}
-                </h2>
-                {active.map((b) => {
-                  const state = progress[b.id],
-                    done = b.requirements.filter(
-                      (r) =>
-                        optimistic[b.id + ":" + r.id]?.checked ??
-                        state.checked.includes(r.id),
-                    ).length,
-                    next = b.requirements.find(
-                      (r) =>
-                        !(
-                          optimistic[b.id + ":" + r.id]?.checked ??
-                          state.checked.includes(r.id)
-                        ),
-                    ),
-                    total = b.requirements.length,
-                    percent = (100 * done) / Math.max(1, total);
-                  return (
-                    <button
-                      key={b.id}
-                      onClick={() => {
-                        setSelected(b);
-                        setFlipped(false);
-                        setCancelConfirm(false);
-                      }}
-                      className="pp-feature pp-card"
-                    >
-                      <BadgeArt id={b.id} percent={percent} />
-                      <span className="min-w-0 flex-1">
-                        <span className="pp-feature-title">{title(b)}</span>
-                        <span
-                          className="mt-2 block h-3 overflow-hidden rounded-full bg-violet-200"
-                          role="progressbar"
-                          aria-label={tr("Mission progress", "تقدّم المهمة")}
-                          aria-valuemin={0}
-                          aria-valuemax={total}
-                          aria-valuenow={done}
-                        >
-                          <span
-                            className="block h-full rounded-full bg-violet-600 smooth-progress"
-                            style={{ width: percent + "%" }}
-                          />
-                        </span>
-                        <span className="mt-1 block text-sm text-violet-800">
-                          {state.status === "awaiting_review"
-                            ? tr(
-                                "Ready for your parent!",
-                                "جاهزة لمراجعة والديك!",
-                              )
-                            : tr(
-                                done + " of " + total + " completed",
-                                "أنجزت " + done + " من " + total,
-                              )}
-                        </span>
-                        {state.status === "in_progress" && (
-                          <span className="pp-next" dir="auto">
-                            {next
-                              ? step(next)
-                              : tr(
-                                  "Ask your parent to review your adventure.",
-                                  "اطلب من أحد والديك مراجعة مغامرتك.",
-                                )}
-                          </span>
-                        )}
-                        <span className="pp-main">
-                          {state.status === "awaiting_review"
-                            ? tr("Open adventure", "افتح المغامرة")
-                            : tr("Continue", "تابع")}
-                          <Mark name="arrow" />
-                        </span>
-                      </span>
-                      <Pilot pose="map" />
-                    </button>
-                  );
-                })}
-              </section>
-            )}
+        {loaded &&
+          (collection ? (
             <section className="mt-5">
-              <h2 className="pp-section">{tr("Explore", "استكشف")}</h2>
-              <div
-                aria-label={tr(
-                  "Filter badges by category",
-                  "تصفية الأوسمة حسب الفئة",
-                )}
-                className="pp-filters"
-              >
-                <button
-                  aria-pressed={!category}
-                  onClick={() => changeCategory(null)}
-                >
-                  {tr("All", "الكل")}
-                </button>
-                {catalog.map((g) => {
-                  return (
-                    <button
-                      key={g.category}
-                      aria-pressed={category === g.category}
-                      onClick={(e) => {
-                        changeCategory(g.category);
-                        e.currentTarget.scrollIntoView({
-                          block: "nearest",
-                          inline: "nearest",
-                        });
-                      }}
-                    >
-                      {copy(g.category, categories[g.category] ?? g.category)}
-                    </button>
-                  );
-                })}
-              </div>
-              <div
-                ref={sliderRef}
-                onScroll={(e) => {
-                  const el = e.currentTarget;
-                  if (el.clientWidth) {
-                    const next = Math.min(
-                      pages - 1,
-                      Math.round(Math.abs(el.scrollLeft) / el.clientWidth),
-                    );
-                    restorePage.current = next;
-                    setPage(next);
-                  }
-                }}
-                className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [-webkit-overflow-scrolling:touch]"
-              >
-                {Array.from({ length: pages }, (_, i) => (
-                  <div
-                    key={(category ?? "all") + i}
-                    className="pp-catalog grid w-full shrink-0 snap-start content-start p-1"
-                  >
-                    {Math.abs(i - currentPage) <= 1 ? (
-                      visible
-                        .slice(i * PAGE_SIZE, (i + 1) * PAGE_SIZE)
-                        .map(tile)
-                    ) : (
-                      <div
-                        aria-hidden
-                        className="col-span-full h-[25rem] sm:h-[28rem]"
-                      />
-                    )}
-                  </div>
-                ))}
-              </div>
-              {pages > 1 && (
-                <div className="mt-5 flex items-center justify-center gap-6 font-bold">
-                  <button
-                    className="pp-round disabled:opacity-50"
-                    disabled={!currentPage}
-                    aria-label={tr("Previous badges", "الأوسمة السابقة")}
-                    onClick={() => showPage(currentPage - 1)}
-                  >
-                    <Mark name="back" />
-                  </button>
-                  <span aria-live="polite">
-                    {currentPage + 1} {tr("of", "من")} {pages}
-                  </span>
-                  <button
-                    className="pp-round disabled:opacity-50"
-                    disabled={currentPage === pages - 1}
-                    aria-label={tr("Next badges", "الأوسمة التالية")}
-                    onClick={() => showPage(currentPage + 1)}
-                  >
-                    <Mark name="arrow" />
-                  </button>
+              {earned.length ? (
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {earned.map(tile)}
                 </div>
+              ) : (
+                <p className="mt-3 rounded-2xl bg-white p-6">
+                  {tr(
+                    "Your collection starts with your first adventure!",
+                    "تبدأ مجموعتك مع مغامرتك الأولى!",
+                  )}
+                </p>
               )}
             </section>
-          </>
-        )}
+          ) : (
+            <>
+              <div className="pp-overview pp-card">
+                <div className="pp-total">
+                  <Mark name="award" />
+                  {ar
+                    ? "الأوسمة المكتسبة: " + earned.length
+                    : earned.length +
+                      (earned.length === 1 ? " badge" : " badges") +
+                      " earned"}
+                </div>
+                <button onClick={() => setCollection(true)} className="pp-alt">
+                  {tr("My badges", "أوسمتي")}
+                  <Mark name="arrow" />
+                </button>
+              </div>
+              {!active.length && suggestion && !progress[suggestion.id] && (
+                <section>
+                  <h2 className="pp-section">
+                    {tr("Try a new adventure", "جرّب مغامرة جديدة")}
+                  </h2>
+                  <button
+                    onClick={() => {
+                      setSelected(suggestion);
+                      setFlipped(false);
+                    }}
+                    className="pp-feature pp-card"
+                  >
+                    <BadgeArt id={suggestion.id} />
+                    <span>
+                      <span className="pp-feature-title">
+                        {title(suggestion)}
+                      </span>
+                      <span className="pp-main">
+                        {tr("Explore badge", "اكتشف الوسام")}
+                        <Mark name="arrow" />
+                      </span>
+                    </span>
+                    <Pilot pose="search" />
+                  </button>
+                </section>
+              )}
+              {active.length > 0 && (
+                <section className="mt-5 space-y-3">
+                  <h2 className="pp-section">
+                    {tr("My current adventure", "مغامرتي الحالية")}
+                  </h2>
+                  {active.map((b) => {
+                    const state = progress[b.id],
+                      done = b.requirements.filter(
+                        (r) =>
+                          optimistic[b.id + ":" + r.id]?.checked ??
+                          state.checked.includes(r.id),
+                      ).length,
+                      next = b.requirements.find(
+                        (r) =>
+                          !(
+                            optimistic[b.id + ":" + r.id]?.checked ??
+                            state.checked.includes(r.id)
+                          ),
+                      ),
+                      total = b.requirements.length,
+                      percent = (100 * done) / Math.max(1, total);
+                    return (
+                      <button
+                        key={b.id}
+                        onClick={() => {
+                          setSelected(b);
+                          setFlipped(false);
+                          setCancelConfirm(false);
+                        }}
+                        className="pp-feature pp-card"
+                      >
+                        <BadgeArt id={b.id} percent={percent} />
+                        <span className="min-w-0 flex-1">
+                          <span className="pp-feature-title">{title(b)}</span>
+                          <span
+                            className="mt-2 block h-3 overflow-hidden rounded-full bg-violet-200"
+                            role="progressbar"
+                            aria-label={tr("Mission progress", "تقدّم المهمة")}
+                            aria-valuemin={0}
+                            aria-valuemax={total}
+                            aria-valuenow={done}
+                          >
+                            <span
+                              className="block h-full rounded-full bg-violet-600 smooth-progress"
+                              style={{ width: percent + "%" }}
+                            />
+                          </span>
+                          <span className="mt-1 block text-sm text-violet-800">
+                            {state.status === "awaiting_review"
+                              ? tr(
+                                  "Ready for your parent!",
+                                  "جاهزة لمراجعة والديك!",
+                                )
+                              : tr(
+                                  done + " of " + total + " completed",
+                                  "أنجزت " + done + " من " + total,
+                                )}
+                          </span>
+                          {state.status === "in_progress" && (
+                            <span className="pp-next" dir="auto">
+                              {next
+                                ? step(next)
+                                : tr(
+                                    "Ask your parent to review your adventure.",
+                                    "اطلب من أحد والديك مراجعة مغامرتك.",
+                                  )}
+                            </span>
+                          )}
+                          <span className="pp-main">
+                            {state.status === "awaiting_review"
+                              ? tr("Open adventure", "افتح المغامرة")
+                              : tr("Continue", "تابع")}
+                            <Mark name="arrow" />
+                          </span>
+                        </span>
+                        <Pilot pose="map" />
+                      </button>
+                    );
+                  })}
+                </section>
+              )}
+              <section className="mt-5">
+                <h2 className="pp-section">{tr("Explore", "استكشف")}</h2>
+                <div
+                  aria-label={tr(
+                    "Filter badges by category",
+                    "تصفية الأوسمة حسب الفئة",
+                  )}
+                  className="pp-filters"
+                >
+                  <button
+                    aria-pressed={!category}
+                    onClick={() => changeCategory(null)}
+                  >
+                    {tr("All", "الكل")}
+                  </button>
+                  {catalog.map((g) => {
+                    return (
+                      <button
+                        key={g.category}
+                        aria-pressed={category === g.category}
+                        onClick={(e) => {
+                          changeCategory(g.category);
+                          e.currentTarget.scrollIntoView({
+                            block: "nearest",
+                            inline: "nearest",
+                          });
+                        }}
+                      >
+                        {copy(g.category, categories[g.category] ?? g.category)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div
+                  ref={sliderRef}
+                  onScroll={(e) => {
+                    const el = e.currentTarget;
+                    if (el.clientWidth) {
+                      const next = Math.min(
+                        pages - 1,
+                        Math.round(Math.abs(el.scrollLeft) / el.clientWidth),
+                      );
+                      restorePage.current = next;
+                      setPage(next);
+                    }
+                  }}
+                  className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [-webkit-overflow-scrolling:touch]"
+                >
+                  {Array.from({ length: pages }, (_, i) => (
+                    <div
+                      key={(category ?? "all") + i}
+                      className="pp-catalog grid w-full shrink-0 snap-start content-start p-1"
+                    >
+                      {Math.abs(i - currentPage) <= 1 ? (
+                        visible
+                          .slice(i * PAGE_SIZE, (i + 1) * PAGE_SIZE)
+                          .map(tile)
+                      ) : (
+                        <div
+                          aria-hidden
+                          className="col-span-full h-[25rem] sm:h-[28rem]"
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {pages > 1 && (
+                  <div className="mt-5 flex items-center justify-center gap-6 font-bold">
+                    <button
+                      className="pp-round disabled:opacity-50"
+                      disabled={!currentPage}
+                      aria-label={tr("Previous badges", "الأوسمة السابقة")}
+                      onClick={() => showPage(currentPage - 1)}
+                    >
+                      <Mark name="back" />
+                    </button>
+                    <span aria-live="polite">
+                      {currentPage + 1} {tr("of", "من")} {pages}
+                    </span>
+                    <button
+                      className="pp-round disabled:opacity-50"
+                      disabled={currentPage === pages - 1}
+                      aria-label={tr("Next badges", "الأوسمة التالية")}
+                      onClick={() => showPage(currentPage + 1)}
+                    >
+                      <Mark name="arrow" />
+                    </button>
+                  </div>
+                )}
+              </section>
+            </>
+          ))}
         {approval !== null && (
           <div className="smooth-backdrop fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
             <form
@@ -1194,8 +1282,8 @@ export default function Quest() {
               {
                 <p className="mt-2 text-sm text-ink-2">
                   {tr(
-                    "Confirm the family password online to authorize badge approvals.",
-                    "أدخل كلمة مرور العائلة أثناء الاتصال بالإنترنت لاعتماد الأوسمة.",
+                    "Confirm once to review badges for 10 minutes. Lock to end sooner.",
+                    "أدخل كلمة مرور العائلة للمراجعة لمدة 10 دقائق. ينهي القفل المراجعة فورًا.",
                   )}
                 </p>
               }
@@ -1216,14 +1304,11 @@ export default function Quest() {
                     setApproval(null);
                     setPassword("");
                   }}
-                  className={kidBtn}
+                  className="pp-alt"
                 >
                   {tr("Cancel", "إلغاء")}
                 </button>
-                <button
-                  disabled={saving}
-                  className="rounded-xl bg-indigo-600 px-4 text-white"
-                >
+                <button disabled={saving} className="pp-main">
                   {tr("Confirm", "تأكيد")}
                 </button>
               </div>

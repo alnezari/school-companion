@@ -1,5 +1,5 @@
 "use client";
-import { Pilot } from "@/components/Pilot";
+import { Pilot, Celebration } from "@/components/Pilot";
 import { useLang } from "@/lib/lang";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
@@ -581,7 +581,7 @@ export default function SchoolV2() {
         {offset < 0 && (
           <span
             role="status"
-            className="inline-flex items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-medium text-ink-2"
+            className="pp-past inline-flex items-center gap-1 rounded-full px-2 py-0.5"
           >
             <SchoolIcon name="review" cls="h-3 w-3" />
             {tr("Previous week", "الأسبوع السابق")}
@@ -705,11 +705,18 @@ export default function SchoolV2() {
                       whileTap={TAP}
                       onClick={() => openSubject(i)}
                       className="pp-card pp-subject"
+                      data-complete={pct === 100 || undefined}
                       title={detail}
                       aria-description={detail}
                     >
                       <span className="absolute end-3 top-3 sm:end-5 sm:top-5">
-                        <ProgressRing value={pct} />
+                        {pct === 100 ? (
+                          <span aria-hidden="true" className="pp-tick">
+                            ✓
+                          </span>
+                        ) : (
+                          <ProgressRing value={pct} />
+                        )}
                       </span>
                       <SubjectMark subject={s} />
                       <span>{nameOf(s[0])}</span>
@@ -747,12 +754,14 @@ export default function SchoolV2() {
                   <div>
                     <h2>{tr("Pack your bag", "جهّز حقيبتك")}</h2>
                     {packing.length ? (
-                      packing.map((i) => (
-                        <p key={i.id}>
-                          <strong>{nameOf(i.subject)}</strong> ·{" "}
-                          <bdi>{material(i)}</bdi>
-                        </p>
-                      ))
+                      <div className="pp-supplies">
+                        {packing.map((i) => (
+                          <p key={i.id}>
+                            <strong>{nameOf(i.subject)}</strong> ·{" "}
+                            <bdi>{material(i)}</bdi>
+                          </p>
+                        ))}
+                      </div>
                     ) : (
                       <p>
                         {tr(
@@ -1271,26 +1280,32 @@ export default function SchoolV2() {
               animate={{ scale: 1, opacity: 1 }}
               className="grid w-full max-w-sm gap-3 rounded-3xl bg-white p-5 text-center shadow-xl"
             >
-              <div className="rounded-2xl bg-green-soft p-5">
-                <div className="text-5xl">
-                  {celebration.weekly ? "🏆" : "🎉"}
-                </div>
-                <h2 className="mt-2 font-display text-2xl font-extrabold text-green">
-                  {celebration.weekly
-                    ? tr("Congratulations!", "مبروك!")
-                    : tr("Well done!", "أحسنت!")}
-                </h2>
-                <p className="mt-2 text-lg font-semibold">
-                  {celebration.weekly
-                    ? tr(
-                        "You finished studying this week!",
-                        "أنهيت دراسة هذا الأسبوع!",
-                      )
-                    : tr("You finished ", "أنهيت ") +
-                      nameOf(celebration.name) +
-                      "!"}
-                </p>
+              <Celebration
+                heading={
+                  celebration.weekly
+                    ? tr("Amazing week!", "أسبوع رائع!")
+                    : tr("Well done!", "أحسنت!")
+                }
+              >
+                {nameOf(celebration.name)} · {tr("Week ", "الأسبوع ")}
+                {weekNumber}
+              </Celebration>
+              <div className="pp-tick mx-auto" aria-hidden="true">
+                ✓
               </div>
+              <p className="text-lg font-bold">
+                {celebration.weekly
+                  ? tr(
+                      "You finished studying this week!",
+                      "أنهيت دراسة هذا الأسبوع!",
+                    )
+                  : tr("You finished ", "أنهيت ") +
+                    nameOf(celebration.name) +
+                    "!"}
+              </p>
+              <button className="pp-main" onClick={() => setCelebration(null)}>
+                {tr("Done", "تم")}
+              </button>
             </motion.div>
           </div>
         )}
@@ -1307,14 +1322,18 @@ function WeekAttachment({
   plan: Plan | undefined;
   week: string;
 }) {
-  let href: string | undefined;
-  if (plan?.source_url) {
-    try {
-      const url = new URL(plan.source_url);
-      if (url.protocol === "https:" && url.hostname === "drive.google.com")
-        href = url.href;
-    } catch {}
-  }
+  const match = plan?.source_url?.match(
+    /^https:\/\/drive\.google\.com\/file\/d\/([\w-]+)(?:[/?#]|$)/,
+  );
+  const id = match?.[1];
+  const [open, setOpen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const node = dialog.current;
+    node?.showModal();
+    return () => node?.close();
+  }, [open]);
   const ar = useLang()[0] === "ar";
   const label = ar
     ? plan
@@ -1328,17 +1347,55 @@ function WeekAttachment({
     : plan
       ? `W${plan.week_number}`
       : "W—";
-  return href ? (
-    <a
-      className={attachmentClass}
-      aria-label={label}
-      title={label}
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      {text}
-    </a>
+  return id ? (
+    <>
+      <button
+        type="button"
+        className={attachmentClass}
+        aria-label={label}
+        title={label}
+        onClick={() => setOpen(true)}
+      >
+        {text}
+      </button>
+      {open && (
+        <dialog
+          ref={dialog}
+          aria-label={label}
+          className="pp-plan"
+          onClose={() => setOpen(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) dialog.current?.close();
+          }}
+        >
+          <div>
+            <header>
+              <strong>{label}</strong>
+              <a
+                href={plan?.source_url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {ar ? "فتح في Drive" : "Open in Drive"}
+              </a>
+              <button
+                type="button"
+                className="pp-round"
+                aria-label={ar ? "إغلاق الخطة" : "Close plan"}
+                onClick={() => dialog.current?.close()}
+              >
+                <Mark name="close" />
+              </button>
+            </header>
+            <iframe
+              title={label}
+              referrerPolicy="no-referrer"
+              src={"https://drive.google.com/file/d/" + id + "/preview"}
+            />
+          </div>
+        </dialog>
+      )}
+    </>
   ) : (
     <span
       className={attachmentClass + " opacity-40"}
