@@ -30,7 +30,15 @@ export async function routineFlow(page, button, history, unlock) {
 	const today = new Intl.DateTimeFormat("en-CA", {
 		timeZone: "Asia/Riyadh",
 	}).format(new Date());
-	await page.clock.install({ time: new Date(today + "T12:30:00+03:00") });
+	// Scope the simulated wall time to Home. Animation frames and session timers
+	// must keep running on the browser's native clock throughout the suite.
+	const clock = await page.addInitScript((noon) => {
+		if (location.pathname !== "/") return;
+		window.Date = new Proxy(Date, {
+			construct: (DateCtor, args) =>
+				Reflect.construct(DateCtor, args.length ? args : [noon]),
+		});
+	}, today + "T12:30:00+03:00");
 	await page.reload();
 	await page.locator(".rt-toggle").waitFor();
 	await page.evaluate(() => document.fonts.ready);
@@ -189,7 +197,10 @@ export async function routineFlow(page, button, history, unlock) {
 	await page.locator(".rt-past [data-mark=done]").nth(1).waitFor();
 	await toggle.tap();
 	await unlock();
-	await page.clock.setSystemTime(new Date());
+	await clock.dispose();
+	await page.reload();
+	await button("Lock parent access").waitFor();
+	await toggle.waitFor();
 	console.log(
 		"PASS anchored scroll, time preview, undo, edits, conflict recovery and persistence",
 	);
