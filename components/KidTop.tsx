@@ -26,8 +26,7 @@ function LanguageSwitch() {
     </button>
   );
 }
-export const kidBtn =
-  "inline-flex h-12 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-4 font-display text-xl font-extrabold text-ink shadow-sm transition-[scale,color,background-color,border-color] duration-[120ms] ease-[cubic-bezier(.165,.84,.44,1)] active:scale-[.98] motion-reduce:active:scale-100";
+export const kidBtn = "kid-action";
 export function KidTop({
   title,
   art,
