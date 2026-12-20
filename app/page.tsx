@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 
-import { adventures } from "@/lib/quest/read";
 import { currentWeek } from "@/lib/school-read";
 import { prepareShelf } from "@/lib/shelf";
 
@@ -94,16 +93,8 @@ export default function Launcher() {
             ? "اقرأ كتابًا"
             : "Read a book",
     },
-    {
-      href: "/quest",
-      art: "compass",
-      title: ar ? "مغامراتي" : "My Quest",
-      sub: ar ? "اجمع الأوسمة" : "Earn badges",
-    },
-  ].filter((a) => a.href !== "/quest" || unlocked);
+  ];
   function prepare(href: string) {
-    if (unlocked && scope && href === "/quest")
-      void adventures.read(scope).catch(() => {});
     if (scope && href === "/books") void prepareShelf(scope).catch(() => {});
     if (scope && href === "/school-v2")
       void currentWeek.read(scope).catch(() => {});

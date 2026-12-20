@@ -2,7 +2,7 @@ import { Icon } from "./Icon";
 import { useState, useLayoutEffect, useRef, useEffect } from "react";
 import { AdminLock, useAdmin } from "@/components/AdminMode";
 import { Mark, ParentTools } from "@/components/KidTop";
-import { type Item, displayTime, mascot, moment, rest, skyAt } from "./model";
+import { type Item, displayTime, mascot, moment, track, skyAt } from "./model";
 import type { useRoutine } from "./useRoutine";
 import Editor from "./Editor";
 
@@ -12,12 +12,18 @@ function List({
   done,
   ar,
   open,
+  busy,
+  correct,
+  previewItem,
 }: {
   items: Item[];
   past?: boolean;
   done: string[];
   ar: boolean;
   open: boolean;
+  busy: boolean;
+  correct?: (id: string) => void;
+  previewItem?: (x: Item) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const id = items.at(-1)?.id;
@@ -53,37 +59,56 @@ function List({
             : "Upcoming activities"
       }
     >
-      {items.map((x) => (
-        <div
-          className="rt-entry"
-          data-mark={past ? (done.includes(x.id) ? "done" : "missed") : "next"}
-          key={x.id}
-        >
-          <bdi>{displayTime(x.at, ar)}</bdi>
-          <span
-            className="rt-dot"
-            aria-label={
-              !past
-                ? undefined
-                : done.includes(x.id)
-                  ? ar
-                    ? "مكتمل"
-                    : "Complete"
-                  : ar
-                    ? "لم يتم التأشير"
-                    : "Not checked"
-            }
-          >
-            {past &&
-              (done.includes(x.id) ? (
+      {items.map((x) => {
+        const checked = past && track(x) && done.includes(x.id);
+        const missed = past && track(x) && !checked;
+        const name = ar ? x.ar || x.en : x.en || x.ar;
+        const content = (
+          <>
+            <bdi>{displayTime(x.at, ar)}</bdi>
+            <span className="rt-dot" aria-hidden="true">
+              {checked ? (
                 <Icon name="check" />
-              ) : (
+              ) : missed ? (
                 <Mark name="close" />
-              ))}
-          </span>
-          <span>{ar ? x.ar || x.en : x.en || x.ar}</span>
-        </div>
-      ))}
+              ) : null}
+            </span>
+            <span>{name}</span>
+          </>
+        );
+        const status = checked ? "done" : missed ? "missed" : "next";
+        const description = name + " " + displayTime(x.at, ar, true);
+        if (previewItem || (missed && correct)) {
+          const action = previewItem
+            ? ar
+              ? "معاينة"
+              : "Preview"
+            : ar
+              ? "إتمام"
+              : "Mark complete";
+          return (
+            <button
+              className="rt-entry"
+              data-mark={status}
+              key={x.id}
+              type="button"
+              disabled={busy}
+              aria-label={action + " " + description}
+              onClick={() => (previewItem ? previewItem(x) : correct?.(x.id))}
+            >
+              {content}
+            </button>
+          );
+        }
+        return (
+          <div className="rt-entry" data-mark={status} key={x.id}>
+            {content}
+            {checked && (
+              <span className="sr-only">{ar ? "مكتمل" : "Complete"}</span>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -111,14 +136,18 @@ export function Hero({
   const { unlocked } = useAdmin();
   const { data, error, busy, save, retry } = state;
   const [expanded, toggle] = useState(false);
-  const [panel, setPanel] = useState<"time" | "edit" | null>(null);
+  const [editing, setEditing] = useState(false);
 
   const [receipt, setReceipt] = useState<string | null>(null);
   const tr = (en: string, arabic: string) => (ar ? arabic : en);
   const at = preview ?? clock;
   const done = preview ? mock : data?.day === day ? data.done : [];
   const items = data?.items ?? [];
-  const { earlier, later, current, kind, next } = moment(items, done, at);
+  const { earlier, later, future, current, kind, next } = moment(
+    items,
+    done,
+    at,
+  );
   const ack =
     receipt &&
     done.includes(receipt) &&
@@ -138,10 +167,10 @@ export function Hero({
     : kind === "sleep"
       ? tr("Bedtime", "وقت النوم")
       : tr("Free time", "وقت الراحة");
-  const canMark = current && !rest(current);
+  const canMark = current && track(current);
   useEffect(() => {
     if (!unlocked) {
-      setPanel(null);
+      setEditing(false);
       setPreview(null);
       setMock([]);
     }
@@ -151,22 +180,30 @@ export function Hero({
     const timer = setTimeout(() => setReceipt(null), 3500);
     return () => clearTimeout(timer);
   }, [receipt]);
-  function mark(id: string, undo = false) {
+  function selectPreview(item: Item | null) {
+    setReceipt(null);
+    setMock(preview && item ? mock.filter((id) => id !== item.id) : []);
+    setPreview(item?.at ?? null);
+    toggle(false);
+  }
+  const list = {
+    done,
+    ar,
+    open: expanded,
+    busy,
+    previewItem: unlocked ? selectPreview : undefined,
+  };
+  function mark(id: string, action: "finish" | "undo" | "correct") {
     if (!data || busy) return;
-    const updated = undo ? done.filter((d) => d !== id) : [...done, id];
-    setReceipt(undo ? null : id);
+    const updated =
+      action === "undo" ? done.filter((d) => d !== id) : [...done, id];
+    if (action !== "correct") setReceipt(action === "undo" ? null : id);
     if (preview) setMock(updated);
     else
       void save({ ...data, day, done: updated }).then((ok) => {
         if (!ok) setReceipt(null);
       });
   }
-  const stamp = (
-    <>
-      <bdi>{displayTime(at, ar)}</bdi>
-      <small>{at >= "12:00" ? tr("PM", "م") : tr("AM", "ص")}</small>
-    </>
-  );
   return (
     <>
       <header
@@ -177,28 +214,34 @@ export function Hero({
         <ParentTools>
           <AdminLock />
         </ParentTools>
-        <div className="rt-date">{date}</div>
-        {at &&
-          (unlocked ? (
-            <button
-              type="button"
-              className="rt-clock"
-              onClick={() => setPanel("time")}
-              aria-label={tr("Preview time", "معاينة الوقت")}
-            >
-              {stamp}
-              <Icon name="clock" />
-              {preview && <em>{tr("Preview", "معاينة")}</em>}
-            </button>
-          ) : (
-            <div className="rt-clock">{stamp}</div>
-          ))}
         <div className="rt-greet" data-greeting>
           {at && greeting}
         </div>
+        {at && (
+          <div className="rt-clock">
+            <bdi>{displayTime(at, ar)}</bdi>
+            <small>{at >= "12:00" ? tr("PM", "م") : tr("AM", "ص")}</small>
+            {preview ? (
+              <button
+                type="button"
+                className="rt-live"
+                onClick={() => selectPreview(null)}
+              >
+                {tr("End preview", "إنهاء المعاينة")}
+              </button>
+            ) : (
+              <span className="rt-date">{date}</span>
+            )}
+          </div>
+        )}
         {data && (
           <>
-            <List past items={earlier} done={done} ar={ar} open={expanded} />
+            <List
+              {...list}
+              past
+              items={earlier}
+              correct={(id) => mark(id, "correct")}
+            />
             <div className="rt-main">
               <button
                 type="button"
@@ -243,13 +286,13 @@ export function Hero({
                   type="button"
                   aria-label={tr("Edit routine", "تعديل الروتين")}
                   className="rt-pencil"
-                  onClick={() => setPanel("edit")}
+                  onClick={() => setEditing(true)}
                 >
                   <Icon name="pencil" />
                 </button>
               )}
             </div>
-            <List items={later} done={done} ar={ar} open={expanded} />
+            <List {...list} items={unlocked ? future : later} />
             {pose === "free" && (
               <svg
                 className="rt-trail"
@@ -285,8 +328,8 @@ export function Hero({
                     : tr("Mark complete", "إتمام النشاط")
                 }
                 onClick={() => {
-                  if (ack && receipt) mark(receipt, true);
-                  else if (current) mark(current.id);
+                  if (ack && receipt) mark(receipt, "undo");
+                  else if (current) mark(current.id, "finish");
                 }}
               >
                 {ack ? (
@@ -326,22 +369,15 @@ export function Hero({
           </button>
         )}
       </header>
-      {unlocked && panel && data && (
+      {unlocked && editing && data && (
         <Editor
           source={data}
           busy={busy}
-          preview={panel === "time"}
           at={at}
           ar={ar}
           day={day}
-          close={() => setPanel(null)}
+          close={() => setEditing(false)}
           save={save}
-          test={(value) => {
-            if (!value || !preview) setMock([]);
-            setReceipt(null);
-            setPreview(value);
-            setPanel(null);
-          }}
         />
       )}
     </>

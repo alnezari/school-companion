@@ -22,7 +22,7 @@ function LanguageSwitch() {
       aria-label={ar ? "Switch to English" : "التبديل إلى العربية"}
       onClick={() => setLang(ar ? "en" : "ar")}
     >
-      {ar ? "EN" : "عربي"}
+      <span>{ar ? "EN" : "ع"}</span>
     </button>
   );
 }

@@ -1292,6 +1292,13 @@
 .pp-lang {
   font-size: 16px;
   font-weight: 800;
+  line-height: 1;
+  padding: 0;
+}
+.pp-lang:lang(ar) span {
+  font-size: 22px;
+  font-weight: 600;
+  transform: translateY(-0.1em);
 }
 .pp-tools {
   display: flex;

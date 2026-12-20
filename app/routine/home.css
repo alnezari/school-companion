@@ -112,16 +112,22 @@
 .rt-home .rt-hero .pp-tools {
   z-index: 3;
   top: 41px;
-  gap: 16px;
+  gap: 12px;
+  background: #ffffff30;
+  box-shadow: none;
+}
+.rt-home .pp-tools::after {
+  background: currentColor;
+  opacity: 0.2;
 }
 .rt-home .pp-tools .pp-round {
-  width: 45px;
-  height: 45px;
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
 }
-.rt-home .pp-tools .pp-icon {
-  width: 19px;
+.rt-home .pp-tools .pp-round:active {
+  background: #ffffff42;
 }
-.rt-date,
 .rt-clock,
 .rt-greet,
 .rt-main,
@@ -134,15 +140,15 @@
   z-index: 1;
 }
 .rt-date {
-  top: 8.5%;
   font-size: 15px;
+  line-height: 1.3;
   font-weight: 800;
   color: var(--sub);
   letter-spacing: 0.083em;
   text-transform: uppercase;
 }
 .rt-clock {
-  top: 12.3%;
+  top: 15%;
   display: flex;
   align-items: baseline;
   gap: 12px;
@@ -160,25 +166,21 @@
   font-size: 0.37em;
   letter-spacing: -0.03em;
 }
-.rt-clock .pp-icon {
+.rt-live {
   align-self: center;
-  width: 24px;
-}
-.rt-clock em {
   font-size: 15px;
-  letter-spacing: 0;
-  font-style: normal;
+  letter-spacing: normal;
   background: #fff4ce;
   color: #734100;
-  padding: 4px 10px;
-  border-radius: 14px;
-  align-self: center;
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: 22px;
 }
 .rt-greet {
-  top: 28.1%;
+  top: 7%;
   font-weight: 700;
   letter-spacing: -0.024em;
-  font-size: clamp(23px, 3.55vw, 29px);
+  font-size: clamp(26px, 4.1vw, 34px);
   line-height: 1.25;
 }
 .rt-main {
@@ -213,7 +215,7 @@
 }
 .rt-heading strong,
 .rt-next,
-.rt-entry > span:last-child {
+.rt-entry > span:nth-child(3) {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -225,8 +227,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 39px;
-  height: 39px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: #ffffff73;
   color: var(--tone);
@@ -235,16 +237,15 @@
   stroke-width: 2.6;
 }
 .rt-pencil {
-  width: 44px;
-  height: 44px;
-  background: white;
   align-self: flex-start;
   margin-top: calc((var(--head) - 44px) / 2);
 }
 .rt-pencil svg {
-  width: 20px;
+  width: 21px;
+  height: 21px;
 }
-.rt-home:is([data-sky="evening"], [data-sky="night"]) .rt-chevron {
+.rt-home:is([data-sky="evening"], [data-sky="night"])
+  :is(.rt-chevron, .rt-pencil) {
   color: white;
   background: #ffffff26;
 }
@@ -290,6 +291,8 @@
   display: none;
 }
 .rt-entry {
+  width: 100%;
+  text-align: start;
   display: flex;
   align-items: center;
   gap: 13px;
@@ -354,6 +357,14 @@
 .rt-hero[data-expanded="true"] .rt-clock {
   top: 5%;
   transform: scale(0.69);
+}
+/* The expanded clock scales down, but the exit target stays finger-sized. */
+.rt-hero[data-expanded="true"] .rt-live {
+  transform-origin: center left;
+  transform: scale(1.45);
+}
+.rt-hero[data-expanded="true"]:dir(rtl) .rt-live {
+  transform-origin: center right;
 }
 .rt-hero[data-expanded="true"] .rt-chevron {
   transform: rotate(180deg);
@@ -587,10 +598,6 @@
   .rt-home .rt-hero .pp-tools {
     top: var(--tools-top);
   }
-  .rt-home .rt-hero .pp-tools .pp-round {
-    width: 54px;
-    height: 54px;
-  }
   .rt-home .pp-apps .pp-app {
     height: 410px;
   }
@@ -626,22 +633,28 @@
     gap: 12px;
   }
   .rt-date {
-    top: 7%;
-    font-size: clamp(10px, 2.85vw, 14px);
-    letter-spacing: 0.055em;
+    font-size: clamp(10px, 2.8vw, 14px);
+    letter-spacing: 0.035em;
+    white-space: normal;
+    text-wrap: balance;
   }
   .rt-clock {
-    font-size: clamp(46px, 13.6vw, 62px);
+    font-size: clamp(43px, 13vw, 62px);
     gap: 7px;
-    top: 13%;
+    top: 17%;
+    width: 100%;
+    align-items: center;
   }
-  .rt-clock em {
+  .rt-clock small {
+    margin-top: 1.25em;
+  }
+  .rt-clock .rt-live {
     font-size: 12px;
-    padding: 4px;
+    padding-inline: 9px;
   }
   .rt-greet {
-    font-size: clamp(19px, 5.3vw, 26px);
-    top: 29%;
+    font-size: clamp(17px, 5.48vw, 27px);
+    top: 7%;
   }
   .rt-home .rt-hero .rt-dino {
     width: 56%;
@@ -686,8 +699,8 @@
     font-size: 18px;
   }
   .rt-chevron {
-    width: 26px;
-    height: 26px;
+    width: 30px;
+    height: 30px;
   }
   .rt-chevron svg {
     width: 17px;
@@ -789,23 +802,6 @@
     width: 40px;
     height: 40px;
   }
-  .rt-home .pp-app.pp-compass {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    justify-content: space-evenly;
-    height: 92px;
-    min-height: 92px;
-    padding: 8px;
-  }
-  .rt-home .pp-app.pp-compass > * {
-    margin: 0;
-  }
-  .rt-home .pp-app.pp-compass img {
-    width: 70px;
-  }
-  .rt-home .pp-app.pp-compass .pp-sub {
-    display: none;
-  }
 }
 .rt-home:lang(ar) .dc-card :is(strong, .dc-label) {
   letter-spacing: normal;
@@ -834,7 +830,7 @@ html:has(.rt-dialog[open]) {
   flex-direction: column;
   max-height: 92dvh;
 }
-.rt-dialog :is(header, footer, .rt-row, .rt-active, .rt-name, .rt-shortcuts) {
+.rt-dialog :is(header, footer, .rt-row, .rt-active, .rt-name) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -862,8 +858,7 @@ html:has(.rt-dialog[open]) {
   opacity: 0.34;
 }
 .rt-dialog button:active,
-.rt-dialog header button,
-.rt-dialog .rt-shortcuts button {
+.rt-dialog header button {
   background: #e9f1ff;
   color: #19458b;
 }
@@ -941,15 +936,34 @@ html:has(.rt-dialog[open]) {
   width: auto;
   min-width: 100px;
 }
-.rt-shortcuts {
-  flex-wrap: wrap;
-  margin-block: 12px;
+.rt-fields > label {
+  min-inline-size: 0;
 }
-.rt-shortcuts button {
-  padding: 7px 14px;
-  overflow-wrap: anywhere;
+.rt-fields input[type="time"] {
+  /* Keep the native iPad picker inside its grid cell. */
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  -webkit-appearance: none;
+  appearance: none;
 }
-.rt-shortcuts button[aria-pressed="true"] {
-  background: #2055aa;
-  color: white;
+.rt-fields input[type="time"]::-webkit-date-and-time-value {
+  min-width: 0;
+  text-align: start;
+  margin: 0;
+}
+.rt-fields .rt-active {
+  min-height: 44px;
+}
+.rt-fields .rt-active input {
+  flex: none;
+}
+.rt-remove {
+  grid-column: 1 / -1;
+}
+@media (max-width: 400px) {
+  .rt-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
 }

@@ -57,8 +57,6 @@ const history = [],
 		cover_path: "fixture.jpg",
 		started_at: new Date().toISOString(),
 	};
-let quest = null;
-let failQuest = false;
 let failProgress = false;
 let failedPhoto = false;
 let signCount = 0;
@@ -259,17 +257,6 @@ const api = createServer(async (req, res) => {
 			book.current_page = body.p_page;
 			data = book;
 			break;
-		case "/rest/v1/quest_progress":
-			if (failQuest) {
-				res.statusCode = 503;
-				data = { message: "test outage" };
-				break;
-			}
-			if (req.method !== "GET") {
-				quest = body;
-				data = body;
-			} else data = quest ? [quest] : [];
-			break;
 		default:
 			console.log("unhandled", path);
 			res.statusCode = 404;
@@ -395,10 +382,10 @@ async function tabletLayout(label) {
 		.locator(".pp-tools button")
 		.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect()));
 	assert.equal(opts.length, 2);
-	if (label === "Home") homeTools = opts[0];
+	if (label === "Home") homeTools = opts[1];
 	assert(
-		Math.abs(opts[0].x - homeTools.x) < 1 &&
-			Math.abs(opts[0].y - homeTools.y) < 1,
+		Math.abs(opts[1].right - homeTools.right) < 1 &&
+			Math.abs(opts[1].y - homeTools.y) < 1,
 		label + " keeps the Home toolbar position",
 	);
 	assert(opts[1].x - opts[0].right >= 12, "separate language and lock");
@@ -610,7 +597,6 @@ try {
 		await button("Unlock parent access").tap();
 		await button("Cancel").tap();
 		assert.equal(await page.getByText("My Quest").count(), 0);
-		assert.equal(await page.getByText("My Quest").count(), 0);
 		await page.goto(url + "/quest");
 		await visible("My Library");
 		assert(!history.some((x) => x[0].includes("quest")));
@@ -621,7 +607,7 @@ try {
 		await context.setOffline(true);
 		await unlock(true);
 		assert.equal(history.length, lockBegin);
-		await visible("My Quest");
+		assert.equal(await page.getByText("My Quest").count(), 0);
 		await tabletLayout("Home");
 		await page.locator('.dc-card[data-done="true"]').waitFor();
 		await discovery.tap();
@@ -637,7 +623,7 @@ try {
 			"PASS discovery fallback, completion, replay and offline parent previews",
 		);
 		await context.setOffline(false);
-		await routineFlow(page, button, history);
+		await routineFlow(page, button, history, unlock);
 		await page.getByText("My School", { exact: true }).click();
 		await visible("Loading school plans…");
 		const week = page.locator('[aria-label="School week"]');
@@ -873,94 +859,14 @@ try {
 			"PASS library progress, non-blocking photos and reuse across navigation",
 		);
 		await bookFlow(page, button, visible);
-		failQuest = true;
 		await page.goto(url + "/quest");
-		await button("Reload").waitFor();
-		assert.equal(await page.locator(".pp-feature-title").count(), 0);
-		assert.equal(await page.getByText("0 badges earned").count(), 0);
-		failQuest = false;
-		await button("Reload").click();
-		await page.locator(".pp-pilot-search").waitFor();
-		await page.goto(url + "/quest");
-		await visible("Explore");
-		await checkLayout("quest");
-		await tabletLayout("Quest");
-		await page.locator(".pp-pilot-search").waitFor();
-		await flip();
-		await visible("استكشف");
-		await visible("المجموعة الشمسية");
-		await checkLayout("Arabic Quest");
-		await flip();
-		await visible("Explore");
-		assert.equal(await page.locator(".pp-filters img").count(), 0);
-		await page
-			.getByRole("button", { name: /Solar System, 0/ })
-			.first()
-			.click();
-		await button("Start adventure").click();
-		await Promise.all([
-			page.waitForResponse(
-				(r) =>
-					r.url().endsWith("/api/quest") &&
-					r.request().postData()?.includes("toggle_batch"),
-			),
-			page.locator("input[type=checkbox]").first().check(),
-		]);
-		assert.equal(quest?.checked?.length, 1);
-		await page.reload();
-		await visible("Explore");
-		await page.locator("input[type=checkbox]:checked").first().waitFor();
-		await button("Close badge").click();
-		await page.locator(".pp-pilot-map").waitFor();
-		assert.match(
-			await page.locator(".pp-next").innerText(),
-			/eight labeled planet cards/,
-		);
-		await flip();
-		await page.locator(".pp-next").filter({ hasText: "بطاقات" }).waitFor();
-		await flip();
-		await page.locator(".pp-feature").click();
-		const remaining = page.locator(".pp-mission input:not(:checked)");
-		while (await remaining.count()) await remaining.first().check();
-		await button("Show a parent").click();
-		await button("Award badge").waitFor();
-		const askWithoutPassword = () =>
-			page.evaluate(
-				async () =>
-					(
-						await fetch("/api/quest", {
-							method: "POST",
-							headers: { "Content-Type": "application/json" },
-							body: JSON.stringify({
-								action: "approve",
-								badgeId: "space-solar-system",
-							}),
-						})
-					).status,
-			);
-		assert.equal(await askWithoutPassword(), 403);
-		await button("Try again").click();
-		await page.locator(".pp-review input").first().check();
-		await button("Return step").click();
-		await page.getByLabel("Parent password").fill("fixture");
-		await button("Confirm").click();
-		await button("Show a parent").waitFor();
-		assert.equal(await remaining.count(), 1);
-		assert(await button("Show a parent").isDisabled());
-		await remaining.first().check();
-		await button("Show a parent").click();
-		const tokens = () => history.filter(([p]) => p === "/auth/v1/token").length;
-		const countBefore = tokens();
-		await button("Award badge").click();
-		await visible("Badge earned!");
-		assert.equal(await page.getByLabel("Parent password").count(), 0);
-		assert.equal(tokens(), countBefore);
-		assert.equal(
-			await page.getByLabel("Flip to see what I learned").count(),
-			0,
-		);
-		await button("Done").click();
-		await visible("1 badge earned");
+		await visible("My Library");
+		await button("Lock parent access").waitFor();
+		assert.equal(page.url(), url + "/");
+		assert.equal(await page.getByText("My Quest").count(), 0);
+		assert(!history.some(([path]) => path.includes("quest_progress")));
+		assert.equal((await page.request.get(url + "/api/quest")).status(), 404);
+		assert.equal((await page.request.post(url + "/api/quest")).status(), 404);
 		const other = await context.newPage();
 		await other.goto(url);
 		await other.getByRole("button", { name: "Lock parent access" }).click();
@@ -1013,7 +919,7 @@ try {
 			.filter({ hasText: /^Good (morning|afternoon|evening), Taym!$/ })
 			.waitFor();
 		assert.deepEqual(errors, []);
-		console.log("PASS Quest start, mission, relock, history");
+		console.log("PASS retired Quest, cross-tab relock, history and RTL Home");
 	}
 } catch (e) {
 	console.error(
