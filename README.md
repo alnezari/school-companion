@@ -31,7 +31,7 @@ The fixture never writes the release build. Vercel installs the lockfile, runs t
 
 ## Database and release
 
-On an empty Supabase project apply db/core.sql, db/010_reading_books.sql, db/011_school_v2.sql, db/quest.sql, db/platform.sql and db/runtime.sql in order. Provision family membership explicitly for an existing Auth user. PIN is optional. Restrict access to the service role and use a bcrypt digest of the hex SHA-256 of the six digits, a colon and the first family UUID. Never put a real PIN into a migration. The existing project has its own applied history. Never replay the bootstrap there.
+On an empty Supabase project apply db/core.sql, db/010_reading_books.sql, db/011_school_v2.sql, db/quest.sql, db/platform.sql, db/runtime.sql and db/home-routine.sql in order. Provision family membership explicitly for an existing Auth user. PIN is optional. Restrict access to the service role and use a bcrypt digest of the hex SHA-256 of the six digits, a colon and the first family UUID. Never put a real PIN into a migration. The existing project has its own applied history. Never replay the bootstrap there.
 
 On a disposable fresh bootstrap run `psql -v ON_ERROR_STOP=1 -f tests/access.sql` with the database owner connection. It tests two synthetic identities, PIN lockout, protected reads and writes, and conflicting Library updates inside a rolled-back transaction.
 
@@ -43,10 +43,16 @@ Release from main after testing the exact Git tree. Verify the Vercel deployment
 
 The saved MySchool 2.0 Import automation checks the official Drive folder Thursday through Saturday at 18:00 Riyadh time. Follow rules/myschool-v2.md and AGENTS.md. It owns plans and items only. Preserve stable item IDs, manual overrides, source revision and review comments. Progress belongs exclusively to the signed-in user. The dashboard selects the next Sunday when its plan exists, otherwise the current Sunday. Deadlines and assessment dates can cross plan boundaries.
 
+## Home routine
+
+Home reads one daily template and the latest day's checks for the signed-in family account from home_routine. Keep real schedules out of source control. The existing parent lock reveals a pencil for the editor and enables tapping the clock for temporary local previews. Simulated checks never write to the database. Schedule edits always save to the real account. Lock or choose Live time to clear preview checks. The parent lock remains a device preference. RLS enforces account ownership independently.
+
+Start times repeat daily in Riyadh time. They are fixed reminders, including prayer slots. Moving a row exchanges start times. A completion stays attached to its activity ID. Free time lasts until the next enabled start. The date boundary resets displayed checks and the next write replaces the prior day's checks. Home rechecks on focus or reconnect. Writes compare revisions and roll back on failure. Retry refreshes the schedule. Removing the launcher feature needs no data deletion. Keep the table during rollback and export any needed templates before retiring it.
+
 ## Today's discovery pilot
 
 One short question connected to everyday life, one idea a seven-year-old can grasp and something to notice. Choose useful surprises without a fixed syllabus, trivia quota or chain of prerequisite checks. Review both languages. The explanation must stand alone.
 
-The launcher cycles three handpicked examples by Riyadh date until replaced. Unlock and open the card to preview any example without changing completion. Only the most recent completion date is kept per account on this browser. No history, database writes, scheduler, media proxy, uploads or points. The browser loads one low-priority image without a referrer from Unsplash or NASA and uses the existing pilot if it fails. Watch streams the original NASA or NOAA file on tap. English clips are optional. Listen prefers enhanced local system voices and stops on exit. Remove Discovery and its import from app/page.tsx to retire these requests.
+The launcher cycles three handpicked examples by Riyadh date until replaced. Unlock and open the card to preview any example without changing completion. Only the most recent completion date is kept per account on this browser. No history, database writes, scheduler, media proxy, uploads or points. Home uses local Fluent illustrations. Opening the story loads one image without a referrer from Unsplash or NASA and uses the existing pilot if it fails. Watch streams the original NASA or NOAA file on tap. English clips are optional. Listen prefers enhanced local system voices and stops on exit. Remove Discovery and its import from app/page.tsx to retire these requests.
 
 Sources: [NOAA water cycle](https://oceantoday.noaa.gov/watercycle/), [NASA Moon phases](https://science.nasa.gov/moon/moon-phases/), [NOAA ocean waves](https://oceantoday.noaa.gov/fullmoon-whydoestheoceanhavewaves/).

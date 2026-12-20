@@ -1,3 +1,4 @@
+import { fixture, routineFlow } from "./routine-flow.mjs";
 import { bookApi, bookFlow } from "./book-flow.mjs";
 import { createServer } from "node:http";
 import assert from "node:assert/strict";
@@ -94,6 +95,19 @@ const api = createServer(async (req, res) => {
 			break;
 		case "/auth/v1/logout":
 			data = {};
+			break;
+		case "/rest/v1/home_routine":
+			if (req.method === "PATCH") {
+				if (
+					new URL(req.url, url).searchParams.get("revision") !==
+					"eq." + fixture.revision
+				) {
+					data = [];
+					break;
+				}
+				Object.assign(fixture, body);
+			}
+			data = [fixture];
 			break;
 		case "/rest/v1/settings":
 			data = [{ value: "TAYM", key: "child_name" }];
@@ -536,11 +550,15 @@ try {
 		await page.locator("input[type=password]").fill("fixture");
 		await page.locator("form button").first().click();
 		await visible("My Library");
-		await visible("Hi, Taym!");
+		await page
+			.locator("[data-greeting]")
+			.filter({ hasText: /^Good (morning|afternoon|evening), Taym!$/ })
+			.waitFor();
+		await page.locator(".rt-toggle").waitFor();
 		const idle = history.length;
 		await page.waitForTimeout(450);
 		assert.deepEqual(await page.evaluate(() => window.greetings), [
-			"Hi, Taym!",
+			await page.locator("[data-greeting]").textContent(),
 		]);
 		assert.deepEqual(
 			history.slice(idle),
@@ -559,9 +577,10 @@ try {
 		);
 		const discovery = page.locator(".dc-card");
 		const story = page.locator(".dc-dialog");
-		await discovery.locator('img[src="/paper/pilot.webp"]').waitFor();
+		await discovery.locator(".dc-topic img").waitFor();
 		await discovery.tap();
 		await story.waitFor();
+		await story.locator('img[src="/paper/pilot.webp"]').waitFor();
 		assert.equal(await story.locator(".dc-picker,video").count(), 0);
 		requestedFilm = true;
 		await story.getByRole("button", { name: /Watch/ }).tap();
@@ -583,6 +602,7 @@ try {
 		assert(!history.some((x) => x[0].includes("quest")));
 		assert.deepEqual(questAssets, []);
 		console.log("PASS login and locked direct navigation");
+		await page.locator(".rt-toggle").waitFor();
 		const lockBegin = history.length;
 		await context.setOffline(true);
 		await unlock(true);
@@ -603,6 +623,7 @@ try {
 			"PASS discovery fallback, completion, replay and offline parent previews",
 		);
 		await context.setOffline(false);
+		await routineFlow(page, button, history);
 		await page.getByText("My School", { exact: true }).click();
 		await visible("Loading school plans…");
 		const week = page.locator('[aria-label="School week"]');
@@ -826,7 +847,10 @@ try {
 		assert.equal(book.current_page, 5);
 		await button("Done").click();
 		await page.getByRole("link", { name: "Home" }).click();
-		await visible("Hi, Taym!");
+		await page
+			.locator("[data-greeting]")
+			.filter({ hasText: /^Good (morning|afternoon|evening), Taym!$/ })
+			.waitFor();
 		await page.getByText("My Library", { exact: true }).click();
 		await visible("Fixture Book");
 		await visible("5 out of 30 pages");
@@ -940,9 +964,15 @@ try {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.emulateMedia({ reducedMotion: "reduce" });
 		await flip();
-		await visible("أهلًا، تيم!");
+		await page
+			.locator("[data-greeting]")
+			.filter({ hasText: /الخير يا تيم!/ })
+			.waitFor();
 		await page.reload();
-		await visible("أهلًا، تيم!");
+		await page
+			.locator("[data-greeting]")
+			.filter({ hasText: /الخير يا تيم!/ })
+			.waitFor();
 		await checkLayout("rtl home");
 		await discovery.tap();
 		await story.waitFor();
@@ -964,7 +994,10 @@ try {
 		await visible("اختر رمزًا من 4 أرقام");
 		await button("إلغاء").tap();
 		await flip();
-		await visible("Hi, Taym!");
+		await page
+			.locator("[data-greeting]")
+			.filter({ hasText: /^Good (morning|afternoon|evening), Taym!$/ })
+			.waitFor();
 		assert.deepEqual(errors, []);
 		console.log("PASS Quest start, mission, relock, history");
 	}

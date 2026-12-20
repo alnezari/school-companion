@@ -48,6 +48,7 @@ for (const upgrade of [false, true]) {
 				1,
 			);
 		await db.exec("begin;" + sql("db/runtime.sql") + "\ncommit;");
+		await db.exec("begin;" + sql("db/home-routine.sql") + "\ncommit;");
 		await db.exec(sql("tests/runtime.sql"));
 		const drift = (await db.query(sql("db/check.sql"))).rows[0];
 		assert.deepEqual(drift, {
