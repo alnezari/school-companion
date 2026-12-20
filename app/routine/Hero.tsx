@@ -208,7 +208,7 @@ export function Hero({
               >
                 <span className="rt-heading">
                   <strong
-                    data-long={title.length > 12}
+                    data-long={title.length > 14}
                     data-medium={title.length > 10}
                   >
                     {title}

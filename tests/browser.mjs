@@ -403,11 +403,25 @@ async function tabletLayout(label) {
 	);
 	assert(opts[1].x - opts[0].right >= 12, "separate language and lock");
 	if (label === "Home") {
+		const hero = await page.locator(".rt-hero").boundingBox();
+		const discoveryBox = await page.locator(".dc-card").boundingBox();
+		const apps = await page.locator(".pp-apps").boundingBox();
 		assert(
-			await page.evaluate(
-				() => document.documentElement.scrollHeight <= innerHeight,
-			),
+			hero.height >= 530 && hero.y + hero.height <= discoveryBox.y + 1,
+			"full hero above discovery in landscape",
 		);
+		assert(
+			discoveryBox.y + discoveryBox.height < apps.y,
+			"apps flow below discovery",
+		);
+		await page.locator(".pp-apps").scrollIntoViewIfNeeded();
+		assert(
+			await page
+				.locator(".pp-apps")
+				.evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight + 1),
+			"apps accessible with ordinary page scrolling",
+		);
+		await page.evaluate(() => window.scrollTo(0, 0));
 		assert(
 			await page
 				.locator(".pp-app")
