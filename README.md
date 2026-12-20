@@ -42,3 +42,11 @@ Release from main after testing the exact Git tree. Verify the Vercel deployment
 ## School ingestion
 
 The saved MySchool 2.0 Import automation checks the official Drive folder Thursday through Saturday at 18:00 Riyadh time. Follow rules/myschool-v2.md and AGENTS.md. It owns plans and items only. Preserve stable item IDs, manual overrides, source revision and review comments. Progress belongs exclusively to the signed-in user. The dashboard selects the next Sunday when its plan exists, otherwise the current Sunday. Deadlines and assessment dates can cross plan boundaries.
+
+## Today's discovery pilot
+
+One short question connected to everyday life, one idea a seven-year-old can grasp and something to notice. Choose useful surprises without a fixed syllabus, trivia quota or chain of prerequisite checks. Review both languages. The explanation must stand alone.
+
+The launcher cycles three handpicked examples by Riyadh date until replaced. Unlock and open the card to preview any example without changing completion. Only the most recent completion date is kept per account on this browser. No history, database writes, scheduler, media proxy, uploads or points. The browser loads one low-priority image without a referrer from Unsplash or NASA and uses the existing pilot if it fails. Watch streams the original NASA or NOAA file on tap. English clips are optional. Listen prefers enhanced local system voices and stops on exit. Remove Discovery and its import from app/page.tsx to retire these requests.
+
+Sources: [NOAA water cycle](https://oceantoday.noaa.gov/watercycle/), [NASA Moon phases](https://science.nasa.gov/moon/moon-phases/), [NOAA ocean waves](https://oceantoday.noaa.gov/fullmoon-whydoestheoceanhavewaves/).

@@ -291,8 +291,27 @@ page.on("request", (req) => {
 const catalogRequests = [];
 const external = [];
 let previews = 0;
+const discoveryImages = new Set([
+	"https://images.unsplash.com/photo-1519692933481-e162a57d6721?w=720&q=80",
+	"https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=720&q=80",
+	"https://science.nasa.gov/wp-content/uploads/2024/01/preview-moon-phases.jpg",
+]);
+const discoveryFilms = new Set([
+	"https://oceantoday.noaa.gov/watercycle/otkn_804_watercycle_sm.mp4",
+	"https://oceantoday.noaa.gov/fullmoon-whydoestheoceanhavewaves/whydoesoceanhavewaves.mp4",
+	"https://science.nasa.gov/wp-content/uploads/2023/06/moonsorbit-overhead-2023-1-min.mp4",
+]);
+let requestedFilm = false;
 await context.route(/^https:/, (route) => {
 	const req = route.request();
+	if (
+		req.resourceType() === "image" &&
+		discoveryImages.has(req.url()) &&
+		!req.headers().referer
+	) {
+		return route.abort();
+	}
+	if (requestedFilm && discoveryFilms.has(req.url())) return route.abort();
 	if (
 		req.url() === "https://drive.google.com/file/d/example/preview" &&
 		req.resourceType() === "document"
@@ -538,6 +557,23 @@ try {
 			2,
 			"only PIN discovery and fixture self-test",
 		);
+		const discovery = page.locator(".dc-card");
+		const story = page.locator(".dc-dialog");
+		await discovery.locator('img[src="/paper/pilot.webp"]').waitFor();
+		await discovery.tap();
+		await story.waitFor();
+		assert.equal(await story.locator(".dc-picker,video").count(), 0);
+		requestedFilm = true;
+		await story.getByRole("button", { name: /Watch/ }).tap();
+		await story.getByText(/Video unavailable/).waitFor();
+		requestedFilm = false;
+		await button("I discovered it!").tap();
+		await visible("You got it, Taym!");
+		await button("Done").tap();
+		assert.equal(await discovery.getAttribute("data-done"), "true");
+		await discovery.tap();
+		await button("Done").tap();
+		assert.equal(await story.count(), 0);
 		await button("Unlock parent access").tap();
 		await button("Cancel").tap();
 		assert.equal(await page.getByText("My Quest").count(), 0);
@@ -553,6 +589,19 @@ try {
 		assert.equal(history.length, lockBegin);
 		await visible("My Quest");
 		await tabletLayout("Home");
+		await page.locator('.dc-card[data-done="true"]').waitFor();
+		await discovery.tap();
+		for (const topic of ["Rain", "Moon", "Waves"]) {
+			await button(topic).tap();
+			await story.locator("h2").waitFor();
+			assert.equal(await button(topic).getAttribute("aria-pressed"), "true");
+		}
+		await button("I discovered it!").tap();
+		await button("Done").tap();
+		assert.equal(await discovery.getAttribute("data-done"), "true");
+		console.log(
+			"PASS discovery fallback, completion, replay and offline parent previews",
+		);
 		await context.setOffline(false);
 		await page.getByText("My School", { exact: true }).click();
 		await visible("Loading school plans…");
@@ -895,6 +944,10 @@ try {
 		await page.reload();
 		await visible("أهلًا، تيم!");
 		await checkLayout("rtl home");
+		await discovery.tap();
+		await story.waitFor();
+		await checkLayout("Arabic discovery");
+		await button("إغلاق").tap();
 		assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
 		assert(
 			await page.evaluate(
