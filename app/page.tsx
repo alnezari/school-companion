@@ -12,7 +12,8 @@ import { AdminLock, useAdmin } from "@/components/AdminMode";
 import { TAP, enter } from "@/lib/motion";
 
 import { Mark, ParentTools } from "@/components/KidTop";
-import { TZ } from "@/lib/schedule";
+import { Discovery } from "./discovery/Discovery";
+import { TZ, todayISO } from "@/lib/schedule";
 import { useEffect, useState } from "react";
 
 export default function Launcher() {
@@ -21,16 +22,30 @@ export default function Launcher() {
   const d = t(lang);
   const { unlocked, scope } = useAdmin();
   const ar = lang === "ar";
+  const [day, setDay] = useState("");
   const [date, setDate] = useState("");
   useEffect(() => {
     const format = new Intl.DateTimeFormat(
       ar ? "ar-SA-u-ca-gregory" : "en-GB",
       { weekday: "long", day: "numeric", month: "long", timeZone: TZ },
     );
-    const refresh = () => setDate(format.format(new Date()));
+    let timer: number;
+    const refresh = () => {
+      setDate(format.format(new Date()));
+      setDay(todayISO());
+      window.clearTimeout(timer);
+      // Riyadh midnight, including a launcher left open overnight.
+      const dayMs = 86400000;
+      timer = window.setTimeout(refresh, dayMs - (Date.now() + 10800000) % dayMs + 50);
+    };
     refresh();
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [ar]);
   const apps = [
     {
@@ -108,6 +123,10 @@ export default function Launcher() {
             </motion.button>
           ))}
         </div>
+        {day && scope && (
+          <Discovery key={day + scope.user + unlocked} user={scope.user}
+            day={day} lang={lang} unlocked={unlocked} />
+        )}
       </div>
     </main>
   );
