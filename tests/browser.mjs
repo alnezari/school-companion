@@ -282,11 +282,8 @@ const errors = [];
 const questAssets = [];
 page.on("request", (req) => {
 	const path = new URL(req.url()).pathname;
-	if (
-		path.includes("/api/quest") ||
-		path.includes("/quest/") ||
-		/\/chunks\/2[.-]/.test(path)
-	)
+	// Chunk numbers are reused. The build manifest checks for retired bundles.
+	if (path.includes("/api/quest") || path.includes("/quest/"))
 		questAssets.push(path);
 });
 const catalogRequests = [];
