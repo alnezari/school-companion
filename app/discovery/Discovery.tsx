@@ -69,10 +69,12 @@ export function Discovery({ lang, day, user, unlocked }: Props) {
           setOpen(true);
         }}
       >
-        {!done && <Photo src={card.image} />}
+        <span className="dc-topic">
+          <img alt="" src={"/paper/" + card.id + ".webp"} />
+          {!done && <Stars />}
+        </span>
         <span>
           <span className="dc-label">
-            <Stars />
             {title}
             {done && <span>{ar ? "✓ تمّ" : "✓ Done"}</span>}
           </span>

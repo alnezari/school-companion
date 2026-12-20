@@ -5,13 +5,16 @@ import { useRouter } from "next/navigation";
 import { adventures } from "@/lib/quest/read";
 import { currentWeek } from "@/lib/school-read";
 import { prepareShelf } from "@/lib/shelf";
-import { motion } from "motion/react";
+
 import { useLang } from "@/lib/lang";
 import { t } from "@/lib/i18n";
-import { AdminLock, useAdmin } from "@/components/AdminMode";
-import { TAP, enter } from "@/lib/motion";
+import { useAdmin } from "@/components/AdminMode";
+import { Hero } from "./routine/Hero";
+import { moment, skyAt } from "./routine/model";
+import { useRoutine } from "./routine/useRoutine";
+import "./routine/home.css";
 
-import { Mark, ParentTools } from "@/components/KidTop";
+import { Mark } from "@/components/KidTop";
 import { Discovery } from "./discovery/Discovery";
 import { TZ, todayISO } from "@/lib/schedule";
 import { useEffect, useState } from "react";
@@ -22,6 +25,11 @@ export default function Launcher() {
   const d = t(lang);
   const { unlocked, scope } = useAdmin();
   const ar = lang === "ar";
+  const [clock, setClock] = useState("");
+  const [simulation, setPreview] = useState<string | null>(null);
+  const [mock, setMock] = useState<string[]>([]);
+  const preview = unlocked ? simulation : null;
+  const state = useRoutine(scope);
   const [day, setDay] = useState("");
   const [date, setDate] = useState("");
   useEffect(() => {
@@ -29,14 +37,19 @@ export default function Launcher() {
       ar ? "ar-SA-u-ca-gregory" : "en-GB",
       { weekday: "long", day: "numeric", month: "long", timeZone: TZ },
     );
+    const time = new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone: TZ,
+    });
     let timer: number;
     const refresh = () => {
+      setClock(time.format(new Date()));
       setDate(format.format(new Date()));
       setDay(todayISO());
       window.clearTimeout(timer);
-      // Riyadh midnight, including a launcher left open overnight.
-      const dayMs = 86400000;
-      timer = window.setTimeout(refresh, dayMs - (Date.now() + 10800000) % dayMs + 50);
+      timer = window.setTimeout(refresh, 60000 - (Date.now() % 60000) + 30);
     };
     refresh();
     window.addEventListener("focus", refresh);
@@ -47,18 +60,39 @@ export default function Launcher() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [ar]);
+  const at = preview ?? clock;
+  const { data } = state;
+  const kind = moment(
+    data?.items ?? [],
+    preview ? mock : data?.day === day ? data.done : [],
+    at,
+  ).kind;
   const apps = [
     {
       href: "/school-v2",
       art: "school",
       title: d.schoolApp,
-      sub: ar ? "راجع وتعلّم" : "Learn and practise",
+      sub:
+        kind === "study"
+          ? ar
+            ? "أذاكر الآن"
+            : "Study now"
+          : ar
+            ? "راجع وتعلّم"
+            : "Learn and practise",
     },
     {
       href: "/books",
       art: "library",
       title: ar ? "مكتبتي" : "My Library",
-      sub: ar ? "اقرأ كتابًا" : "Read a book",
+      sub:
+        kind === "reading"
+          ? ar
+            ? "أقرأ الآن"
+            : "Read now"
+          : ar
+            ? "اقرأ كتابًا"
+            : "Read a book",
     },
     {
       href: "/quest",
@@ -79,30 +113,39 @@ export default function Launcher() {
     router.push(href);
   }
   return (
-    <main className="pp pp-home">
+    <main className="pp pp-home rt-home" data-sky={at ? skyAt(at) : undefined}>
       <div className="pp-wrap">
-        <motion.header {...enter(0)} className="pp-hero">
-          <div className="pp-date">{date}</div>
-          <ParentTools>
-            <AdminLock />
-          </ParentTools>
-          <h1 data-greeting>{ar ? "أهلًا، تيم!" : "Hi, Taym!"}</h1>
-          <p>{ar ? "إلى أين اليوم؟" : "Where to today?"}</p>
-          <img
-            src="/paper/pilot.webp"
-            fetchPriority="high"
-            alt=""
-            width="1092"
-            height="728"
-          />
-        </motion.header>
-        <div className="pp-apps">
-          {apps.map((a, i) => (
-            <motion.button
-              data-motion-press
+        <Hero
+          mock={mock}
+          setMock={setMock}
+          ar={ar}
+          state={state}
+          key={day}
+          clock={clock}
+          preview={preview}
+          setPreview={setPreview}
+          day={day}
+          date={date}
+        />
+        <div className="rt-discovery">
+          {day && scope && (
+            <Discovery
+              key={day + scope.user + unlocked}
+              user={scope.user}
+              day={day}
+              lang={lang}
+              unlocked={unlocked}
+            />
+          )}
+        </div>
+        <div className="pp-apps" inert={!scope}>
+          {apps.map((a) => (
+            <button
+              data-active={
+                (a.art === "school" && kind === "study") ||
+                (a.art === "library" && kind === "reading")
+              }
               key={a.href}
-              {...enter(i + 1)}
-              whileTap={TAP}
               onPointerDown={(event) => {
                 if (event.isPrimary && event.button === 0) prepare(a.href);
               }}
@@ -120,13 +163,9 @@ export default function Launcher() {
               <span className="pp-move">
                 <Mark name="arrow" />
               </span>
-            </motion.button>
+            </button>
           ))}
         </div>
-        {day && scope && (
-          <Discovery key={day + scope.user + unlocked} user={scope.user}
-            day={day} lang={lang} unlocked={unlocked} />
-        )}
       </div>
     </main>
   );

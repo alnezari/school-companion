@@ -8,18 +8,18 @@ export const cards = [
     source: "NOAA · 2:42",
     en: {
       label: "Rain",
-      question: "Could a raindrop once have been in the sea?",
+      question: "Why isn’t rain salty?",
       answer:
-        "Yes! The Sun warms the sea. Some water turns into an invisible gas called water vapor. The salt stays behind.",
+        "The Sun warms the sea. Some water turns into an invisible gas called water vapor. The salt stays behind.",
       detail:
         "Higher up, the air cools. Water vapor turns into tiny drops that make a cloud. Drops can join together and fall as rain.",
       takeaway: "A drop of rain can travel all the way from the sea.",
     },
     ar: {
       label: "المطر",
-      question: "هل يمكن أن تأتي قطرة المطر من البحر؟",
+      question: "لماذا لا يكون المطر مالحًا؟",
       answer:
-        "نعم! تسخّن الشمس ماء البحر، فيتحوّل بعضه إلى غاز لا نراه اسمه بخار الماء. ويبقى الملح في البحر.",
+        "تسخّن الشمس ماء البحر، فيتحوّل بعضه إلى غاز لا نراه اسمه بخار الماء. ويبقى الملح في البحر.",
       detail:
         "في الأعلى يبرد الهواء، فيتحوّل البخار إلى قطرات صغيرة تكوّن سحابة. وقد تتجمّع القطرات وتكبر ثم تسقط مطرًا.",
       takeaway: "قد تبدأ رحلة قطرة المطر من البحر.",
@@ -33,7 +33,7 @@ export const cards = [
     source: "NASA · 1:00",
     en: {
       label: "Moon",
-      question: "When you see a crescent, where’s the rest of the Moon?",
+      question: "Where’s the rest of the crescent Moon?",
       answer:
         "It’s still there! The Moon is round like a ball. The Sun lights up half of it.",
       detail:
@@ -57,7 +57,7 @@ export const cards = [
     source: "NOAA · 0:32",
     en: {
       label: "Waves",
-      question: "Who makes the waves at the beach?",
+      question: "What makes waves at the beach?",
       answer:
         "Most waves start with wind. As it blows across the sea, it pushes on the water and makes tiny ripples. The wind can make those ripples grow into waves.",
       detail:

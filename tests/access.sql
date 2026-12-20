@@ -34,6 +34,14 @@ begin
     or has_table_privilege('authenticated','public.quest_progress','select')
     or has_function_privilege('anon','public.school_snapshot(integer)','execute')
  then raise exception 'Privileged API exposed'; end if;
+ if has_table_privilege('anon','public.home_routine','select') or has_table_privilege('authenticated','public.home_routine','delete') then raise exception 'Routine permission leak'; end if;
+ insert into public.home_routine(user_id,revision,items,day) values(auth.uid(),1,'[]',current_date);
+ update public.home_routine set revision=2 where user_id=auth.uid() and revision=1;
+ if not found then raise exception 'Routine owner cannot edit'; end if;
+ begin
+  update public.home_routine set user_id='00000000-0000-4000-8000-000000000002';
+  raise exception 'Routine owner changed';
+ exception when insufficient_privilege then null; end;
  insert into public.school_v2_progress(user_id,item_key,completed) values (auth.uid(),'fixture',true);
  insert into public.reading_books(title,cover_path,total_pages) values ('Fixture','fixture.jpg',10) returning id into book;
  insert into storage.objects(bucket_id,name) values('book-covers','fixture.jpg');
@@ -57,6 +65,9 @@ end $$;
 set local request.jwt.claim.sub = '00000000-0000-4000-8000-000000000002';
 do $$
 begin
+ if exists(select from public.home_routine) then raise exception 'Private schedule visible'; end if;
+ update public.home_routine set revision=3;
+ if found then raise exception 'Private schedule changed'; end if;
  if exists(select from storage.objects) then raise exception 'Private objects visible'; end if;
  begin
   insert into storage.objects(bucket_id,name) values('book-covers','other.jpg');
