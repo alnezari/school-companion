@@ -45,6 +45,11 @@ export async function routineFlow(page, button, history) {
 		assert(
 			await page.locator(selector).evaluate((el) => {
 				const before = el.scrollTop;
+				if (
+					el.classList.contains("rt-past") &&
+					Math.abs(el.scrollHeight - el.clientHeight - before) > 1
+				)
+					return false;
 				el.scrollTop = before > 0 ? 0 : el.scrollHeight;
 				return (
 					before !== el.scrollTop &&

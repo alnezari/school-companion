@@ -91,14 +91,19 @@ export function moment(items: Item[], done: string[], at: string) {
   const slot = active.filter((x) => x.at <= at).at(-1);
   const current = slot && !done.includes(slot.id) ? slot : undefined;
   const earlier = active.filter((x) => x.at <= at && x !== current && !rest(x));
-  const later = active.filter((x) => x.at > at);
+  const future = active.filter((x) => x.at > at);
   const overnight = !slot && active.at(-1)?.kind === "sleep";
+  const kind = current?.kind ?? (overnight ? "sleep" : "free");
+  // If an early finish flows into a scheduled break, show one continuous break.
+  const first =
+    kind === "free" ? future.findIndex((x) => x.kind !== "free") : 0;
+  const later = first < 0 ? [] : future.slice(first);
   return {
     current,
     earlier,
     later,
-    kind: current?.kind ?? (overnight ? "sleep" : "free"),
-    next: later[0] ?? active[0],
+    kind,
+    next: later[0] ?? active.find((x) => kind !== "free" || x.kind !== "free"),
   };
 }
 export const mascot = (kind: Kind) =>

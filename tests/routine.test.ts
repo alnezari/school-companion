@@ -71,3 +71,12 @@ test("Local poses exist for every category, and the sky follows Riyadh time", ()
 	assert.equal(displayTime("00:05", false, true), "12:05 AM");
 	assert.equal(displayTime("15:30", true, true), "٣:٣٠ م");
 });
+
+test("Early completion rolls directly into a scheduled break", () => {
+	const schedule = [...items, slot("break", "07:45", "free")];
+	const early = moment(schedule, ["book"], "07:30");
+	assert.equal(early.kind, "free");
+	assert.equal(early.next?.id, "meal");
+	assert.equal(early.later[0].id, "meal");
+	assert.equal(moment(schedule, [], "07:45").next?.id, "meal");
+});

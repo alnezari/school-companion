@@ -20,10 +20,6 @@ import { TZ, todayISO } from "@/lib/schedule";
 import { useEffect, useState } from "react";
 
 export default function Launcher() {
-  const { scope } = useAdmin();
-  return <Home key={scope?.user ?? ""} />;
-}
-function Home() {
   const router = useRouter();
   const [lang] = useLang();
   const d = t(lang);
@@ -142,7 +138,7 @@ function Home() {
             />
           )}
         </div>
-        <div className="pp-apps">
+        <div className="pp-apps" inert={!scope}>
           {apps.map((a) => (
             <button
               data-active={
