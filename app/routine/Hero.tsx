@@ -1,3 +1,4 @@
+import { Arrival, type useWelcome } from "./Welcome";
 import { Icon } from "./Icon";
 import { useState, useLayoutEffect, useRef, useEffect } from "react";
 import { AdminLock, useAdmin } from "@/components/AdminMode";
@@ -113,6 +114,7 @@ function List({
   );
 }
 export function Hero({
+  welcome,
   ar,
   clock,
   day,
@@ -124,6 +126,7 @@ export function Hero({
   setMock,
 }: {
   ar: boolean;
+  welcome: ReturnType<typeof useWelcome>;
   clock: string;
   day: string;
   date: string;
@@ -211,6 +214,7 @@ export function Hero({
         data-expanded={expanded}
         data-kind={pose}
       >
+        <Arrival {...welcome} />
         <ParentTools>
           <AdminLock />
         </ParentTools>
@@ -221,7 +225,7 @@ export function Hero({
           <div className="rt-clock">
             <bdi>{displayTime(at, ar)}</bdi>
             <small>{at >= "12:00" ? tr("PM", "م") : tr("AM", "ص")}</small>
-            {preview ? (
+            {preview && (
               <button
                 type="button"
                 className="rt-live"
@@ -229,11 +233,10 @@ export function Hero({
               >
                 {tr("End preview", "إنهاء المعاينة")}
               </button>
-            ) : (
-              <span className="rt-date">{date}</span>
             )}
           </div>
         )}
+        {at && <div className="rt-date">{date}</div>}
         {data && (
           <>
             <List

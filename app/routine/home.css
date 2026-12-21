@@ -53,6 +53,7 @@
   --start: 4px;
   --zone: 48%;
   --head: 64px;
+  --clock: clamp(58px, 9.26vw, 76px);
 }
 .rt-home .rt-hero:before {
   height: 100%;
@@ -94,7 +95,8 @@
   bottom: 3%;
   z-index: -2;
 }
-.rt-home .rt-hero[data-kind="free"] .rt-dino {
+.rt-home .rt-hero[data-kind="free"] .rt-dino,
+.rt-home .rt-hero .rt-arrival {
   bottom: 17%;
   width: 56%;
   inset-inline-end: -2%;
@@ -128,6 +130,7 @@
 .rt-home .pp-tools .pp-round:active {
   background: #ffffff42;
 }
+.rt-date,
 .rt-clock,
 .rt-greet,
 .rt-main,
@@ -140,19 +143,18 @@
   z-index: 1;
 }
 .rt-date {
-  font-size: 15px;
-  line-height: 1.3;
-  font-weight: 800;
+  top: calc(15% + var(--clock) * 1.14 + 2px);
+  font-size: clamp(16px, 2.4vw, 20px);
+  line-height: 1.35;
+  font-weight: 700;
   color: var(--sub);
-  letter-spacing: 0.083em;
-  text-transform: uppercase;
 }
 .rt-clock {
   top: 15%;
   display: flex;
   align-items: baseline;
   gap: 12px;
-  font-size: clamp(58px, 9.26vw, 76px);
+  font-size: var(--clock);
   line-height: 1.14;
   font-weight: 800;
   letter-spacing: -0.05em;
@@ -237,6 +239,7 @@
   stroke-width: 2.6;
 }
 .rt-pencil {
+  margin-inline-start: auto;
   align-self: flex-start;
   margin-top: calc((var(--head) - 44px) / 2);
 }
@@ -621,6 +624,7 @@
     --gap: 16px;
   }
   .rt-home .rt-hero {
+    --clock: clamp(41px, 12.8vw, 61px);
     --anchor: 58%;
     --zone: 51%;
     --row: 46px;
@@ -633,24 +637,14 @@
     gap: 12px;
   }
   .rt-date {
-    font-size: clamp(10px, 2.8vw, 14px);
-    letter-spacing: 0.035em;
-    white-space: normal;
-    text-wrap: balance;
+    font-size: clamp(14px, 3.9vw, 18px);
   }
   .rt-clock {
-    font-size: clamp(43px, 13vw, 62px);
     gap: 7px;
-    top: 17%;
-    width: 100%;
-    align-items: center;
-  }
-  .rt-clock small {
-    margin-top: 1.25em;
   }
   .rt-clock .rt-live {
     font-size: 12px;
-    padding-inline: 9px;
+    padding-inline: 8px;
   }
   .rt-greet {
     font-size: clamp(17px, 5.48vw, 27px);
@@ -665,7 +659,9 @@
     .rt-dino {
     bottom: 0;
   }
-  .rt-home .rt-hero[data-kind="free"] .rt-dino {
+  .rt-home .rt-hero[data-kind="free"] .rt-dino,
+  .rt-home .rt-hero .rt-arrival {
+    inset-inline-end: -6%;
     bottom: 13%;
   }
   .rt-home .rt-hero .rt-finish {
@@ -728,17 +724,23 @@
     bottom: 7%;
     padding-bottom: 24px;
   }
+  /* On phones anchor the editor to the hero, clear of both scrolling lists. */
+  .rt-home .rt-main {
+    position: static;
+  }
+  .rt-home .rt-toggle {
+    position: absolute;
+    z-index: 1;
+    inset-inline-start: var(--start);
+    top: calc(var(--anchor) - var(--head) / 2);
+    max-width: var(--zone);
+  }
   .rt-home .rt-pencil {
     position: absolute;
-    inset-inline-end: 4px;
-    top: calc(-1 * var(--head));
-    height: 44px;
+    z-index: 2;
+    inset-inline-end: 0;
+    top: 70px;
     margin: 0;
-  }
-
-  .rt-home .rt-hero[data-expanded="true"] .rt-pencil {
-    top: calc(-1 * var(--height) * 0.3);
-    inset-inline-end: -77%;
   }
   .rt-home .dc-card {
     gap: 12px;

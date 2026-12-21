@@ -50,8 +50,8 @@ export async function routineFlow(page, button, history, unlock) {
 				clock = box(".rt-clock bdi");
 			return (
 				box(".rt-greet").bottom <= clock.y &&
-				date.x > clock.right &&
-				date.y < clock.bottom &&
+				Math.abs(date.x - clock.x) < 1 &&
+				date.y >= clock.bottom &&
 				box(".pp-tools svg").width === 24 &&
 				getComputedStyle(document.querySelector(".pp-tools"))
 					.backgroundColor !== "rgb(255, 255, 255)"
@@ -60,6 +60,15 @@ export async function routineFlow(page, button, history, unlock) {
 	);
 	const toggle = page.locator(".rt-toggle"),
 		title = page.locator(".rt-heading strong");
+	for (const width of [320, 390, 540]) {
+		await page.setViewportSize({ width, height: 844 });
+		const pencil = page.locator(".rt-pencil");
+		const box = await pencil.boundingBox();
+		await toggle.tap();
+		assert.deepEqual(await pencil.boundingBox(), box);
+		await toggle.tap();
+	}
+	await page.setViewportSize({ width: 820, height: 1180 });
 	const writes = () =>
 		history.filter(
 			([path, method]) => path.endsWith("home_routine") && method !== "GET",

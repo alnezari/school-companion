@@ -553,6 +553,10 @@ try {
 			.filter({ hasText: /^Good (morning|afternoon|evening), Taym!$/ })
 			.waitFor();
 		await page.locator(".rt-toggle").waitFor();
+		await page
+			.locator(".rt-welcome, .rt-arrival")
+			.first()
+			.waitFor({ state: "detached" });
 		const idle = history.length;
 		await page.waitForTimeout(450);
 		assert.deepEqual(await page.evaluate(() => window.greetings), [
@@ -866,6 +870,15 @@ try {
 		assert.equal((await page.request.post(url + "/api/quest")).status(), 404);
 		const other = await context.newPage();
 		await other.goto(url);
+		await other.locator(".rt-launch").waitFor({ state: "attached" });
+		await other
+			.locator(".rt-arrival")
+			.waitFor({ state: "detached", timeout: 5000 });
+		await other.locator(".rt-dino").waitFor();
+		await other.reload();
+		await other.locator(".rt-toggle").waitFor();
+		assert.equal(await other.locator(".rt-welcome, .rt-arrival").count(), 0);
+		console.log("PASS fresh launch, landing and warm reload");
 		await other.getByRole("button", { name: "Lock parent access" }).click();
 		await other.getByRole("button", { name: "Unlock parent access" }).waitFor();
 		await page.bringToFront();
@@ -873,6 +886,12 @@ try {
 		await button("Unlock parent access").waitFor();
 		assert.equal(await page.getByText("Explore", { exact: true }).count(), 0);
 		await other.close();
+		const quiet = await context.newPage();
+		await quiet.emulateMedia({ reducedMotion: "reduce" });
+		await quiet.goto(url);
+		await quiet.locator(".rt-toggle").waitFor();
+		assert.equal(await quiet.locator(".rt-welcome, .rt-arrival").count(), 0);
+		await quiet.close();
 		await page.goBack();
 		await page.waitForTimeout(400);
 		assert.equal(await page.getByText("My Quest").count(), 0);

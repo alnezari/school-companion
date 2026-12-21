@@ -8,6 +8,7 @@ import { prepareShelf } from "@/lib/shelf";
 import { useLang } from "@/lib/lang";
 import { t } from "@/lib/i18n";
 import { useAdmin } from "@/components/AdminMode";
+import { Welcome, useWelcome } from "./routine/Welcome";
 import { Hero } from "./routine/Hero";
 import { moment, skyAt } from "./routine/model";
 import { useRoutine } from "./routine/useRoutine";
@@ -20,6 +21,7 @@ import { useEffect, useState } from "react";
 
 export default function Launcher() {
   const router = useRouter();
+  const welcome = useWelcome();
   const [lang] = useLang();
   const d = t(lang);
   const { unlocked, scope } = useAdmin();
@@ -104,9 +106,23 @@ export default function Launcher() {
     router.push(href);
   }
   return (
-    <main className="pp pp-home rt-home" data-sky={at ? skyAt(at) : undefined}>
+    <main
+      className="pp pp-home rt-home"
+      data-sky={at ? skyAt(at) : undefined}
+      data-flight={welcome.phase}
+      onPointerDownCapture={
+        welcome.phase === "flying"
+          ? (event) => {
+              if (!(event.target as Element).closest(".rt-welcome"))
+                welcome.skip();
+            }
+          : undefined
+      }
+    >
+      <Welcome {...welcome} ar={ar} />
       <div className="pp-wrap">
         <Hero
+          welcome={welcome}
           mock={mock}
           setMock={setMock}
           ar={ar}

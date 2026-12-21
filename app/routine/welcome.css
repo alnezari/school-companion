@@ -1,0 +1,295 @@
+/* One flight. The launch cloud is opaque so no cards or text show through. */
+.rt-welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(
+      ellipse 64% 49% at 50% 49%,
+      #fff 22%,
+      #fff9 62%,
+      transparent
+    ),
+    linear-gradient(#a9dcfc, #dbf2ff 54%, #f1f9ff);
+}
+.rt-welcome::before,
+.rt-welcome::after {
+  content: "";
+  position: absolute;
+  inset: -5%;
+  z-index: -1;
+  background:
+    radial-gradient(
+      ellipse 24% 19% at 38% 41%,
+      #fff 62%,
+      #ffffffc4 75%,
+      transparent
+    ),
+    radial-gradient(
+      ellipse 25% 23% at 60% 48%,
+      #fff 65%,
+      #ffffffad 78%,
+      transparent
+    ),
+    radial-gradient(ellipse 27% 14% at 31% 56%, #fff 61%, transparent),
+    radial-gradient(ellipse 32% 16% at 61% 58%, #fff 61%, transparent),
+    radial-gradient(ellipse 44% 15% at 48% 62%, #fff 36%, transparent);
+}
+.rt-welcome::after {
+  background:
+    radial-gradient(ellipse 27% 14% at 2% 35%, #ffffffc9 23%, transparent),
+    radial-gradient(ellipse 17% 12% at 16% 32%, #fffb 22%, transparent),
+    radial-gradient(ellipse 18% 9% at 80% 21%, #fff9 18%, transparent),
+    radial-gradient(ellipse 32% 14% at 102% 25%, #fffb 36%, transparent),
+    radial-gradient(ellipse 44% 19% at 11% 83%, #fffd 26%, transparent),
+    radial-gradient(ellipse 35% 18% at 91% 78%, #fffd 30%, transparent);
+}
+.rt-takeoff {
+  position: relative;
+  width: min(68vw, 58dvh, 440px);
+}
+.rt-takeoff:dir(rtl) {
+  transform: scaleX(-1);
+}
+.rt-launch,
+.rt-jump {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.rt-shadow {
+  position: absolute;
+  inset: auto 14% -9%;
+  height: 9%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #49779b38, transparent);
+}
+.rt-home .rt-hero .rt-arrival {
+  top: auto;
+  pointer-events: none;
+  scale: 1;
+  transform-origin: center;
+  z-index: 2;
+  --from: -105vw;
+}
+.rt-home .rt-hero:dir(rtl) .rt-arrival {
+  scale: -1 1;
+  --from: 105vw;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rt-welcome,
+  .rt-arrival {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rt-home[data-flight="flying"] .rt-welcome {
+    animation: rt-clear 480ms 1420ms ease-in-out both;
+  }
+  .rt-welcome::before {
+    animation: rt-billow 1850ms ease-out both;
+  }
+  .rt-welcome::after {
+    animation: rt-drift 1850ms ease-out both;
+  }
+  .rt-launch {
+    animation: rt-launch 1590ms linear both;
+  }
+  .rt-shadow {
+    animation: rt-shadow 1260ms ease-in-out both;
+  }
+  .rt-hop {
+    transform-origin: 468px 410px;
+    animation: rt-hop 810ms both;
+  }
+  .rt-wave {
+    transform-origin: 686px 245px;
+    animation: rt-wave 790ms both;
+  }
+  .rt-flutter {
+    transform-origin: 386px 309px;
+    animation: rt-flutter 800ms both;
+  }
+  .rt-parts {
+    animation: rt-seated 1ms 827ms reverse both;
+  }
+  .rt-seated {
+    animation: rt-seated 70ms 758ms linear both;
+  }
+  .rt-home[data-flight="flying"] .rt-arrival {
+    animation: rt-arrive 1240ms 1600ms both;
+  }
+  .rt-home[data-flight="flying"] :is(.rt-dino, .rt-finish) {
+    animation: none;
+    visibility: hidden;
+  }
+  .rt-home[data-flight="flying"] :is(.rt-main, .rt-trail) {
+    animation: rt-show 0.3s 2260ms both;
+  }
+  .rt-home[data-flight="landed"] .rt-arrival {
+    animation: rt-depart 320ms both;
+  }
+  .rt-home[data-flight="landed"] .rt-finish {
+    animation: rt-show 300ms both;
+  }
+}
+@keyframes rt-clear {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes rt-billow {
+  from {
+    transform: translateY(2%) scale(0.93);
+  }
+  to {
+    transform: translateY(-1%) scale(1.1);
+  }
+}
+@keyframes rt-drift {
+  to {
+    transform: translateX(-6%);
+  }
+}
+/* The pilot gathers, springs up, hangs briefly, and settles into the fold. */
+@keyframes rt-hop {
+  0% {
+    transform: translate(-50px, 38px) rotate(-4deg);
+    animation-timing-function: ease-in-out;
+  }
+  19% {
+    transform: translate(-68px, 82px) rotate(6deg) scale(1.03, 0.94);
+    animation-timing-function: cubic-bezier(0.19, 0.7, 0.4, 1);
+  }
+  50% {
+    transform: translate(-24px, -118px) rotate(-9deg);
+    animation-timing-function: cubic-bezier(0.53, 0, 0.84, 0.46);
+  }
+  78% {
+    transform: translate(5px, 19px) rotate(4deg) scale(1.04, 0.94);
+    animation-timing-function: ease-out;
+  }
+  92% {
+    transform: translateY(-5px) rotate(-1deg);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes rt-wave {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  23% {
+    transform: rotate(13deg);
+  }
+  50% {
+    transform: rotate(-15deg);
+  }
+  66% {
+    transform: rotate(-6deg);
+  }
+  83% {
+    transform: rotate(10deg);
+  }
+}
+@keyframes rt-flutter {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  22% {
+    transform: rotate(5deg);
+  }
+  45% {
+    transform: rotate(-11deg);
+  }
+  74% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes rt-seated {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rt-shadow {
+  0%,
+  50% {
+    transform: scale(0.9);
+    opacity: 0.65;
+  }
+  58% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+@keyframes rt-launch {
+  0% {
+    transform: translateY(3%) rotate(4deg);
+    animation-timing-function: ease-in-out;
+  }
+  34% {
+    transform: translateY(-1%) rotate(1deg);
+    animation-timing-function: ease-in;
+  }
+  44% {
+    transform: translateY(5%) rotate(4deg);
+    animation-timing-function: ease-out;
+  }
+  54% {
+    transform: translate(-2%, 0) rotate(-3deg);
+    animation-timing-function: ease-in-out;
+  }
+  63% {
+    transform: translate(-3%, 2%) rotate(1deg);
+    animation-timing-function: cubic-bezier(0.52, 0, 0.83, 0.55);
+  }
+  100% {
+    transform: translate(calc(53vw + 62%), -28dvh) rotate(-12deg);
+  }
+}
+@keyframes rt-arrive {
+  0% {
+    transform: translate(var(--from), 38%) scale(0.72) rotate(-7deg);
+    animation-timing-function: cubic-bezier(0.17, 0.6, 0.29, 1);
+  }
+  61% {
+    transform: translate(1.1%, -2%) rotate(2deg);
+    animation-timing-function: ease-in-out;
+  }
+  77% {
+    transform: translate(-0.5%, 1%) rotate(-1deg);
+    animation-timing-function: ease-out;
+  }
+  90%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes rt-depart {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(3%) scale(0.96);
+  }
+}
