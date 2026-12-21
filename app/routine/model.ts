@@ -21,6 +21,7 @@ export type Item = {
   ar: string;
   kind: Kind;
   enabled: boolean;
+  requiresCompletion?: boolean;
 };
 export type Schedule = {
   items: Item[];
@@ -41,6 +42,8 @@ export function valid(items: Item[]) {
       ids.has(x.id) ||
       !/^([01]\d|2[0-3]):[0-5]\d$/.test(x.at) ||
       typeof x.enabled !== "boolean" ||
+      (x.requiresCompletion !== undefined &&
+        typeof x.requiresCompletion !== "boolean") ||
       typeof x.en !== "string" ||
       typeof x.ar !== "string" ||
       !(x.en.trim() || x.ar.trim()) ||
@@ -84,26 +87,33 @@ export function swap(items: Item[], index: number, delta: number) {
         : x,
   );
 }
-export const rest = (item: Item) =>
-  item.kind === "free" || item.kind === "sleep";
+// Older schedules omit the flag. Keep their original category defaults.
+export const track = (item: Item) =>
+  item.requiresCompletion ?? (item.kind !== "free" && item.kind !== "sleep");
 export function moment(items: Item[], done: string[], at: string) {
   const active = items.filter((x) => x.enabled).sort(byTime);
   const slot = active.filter((x) => x.at <= at).at(-1);
-  const current = slot && !done.includes(slot.id) ? slot : undefined;
-  const earlier = active.filter((x) => x.at <= at && x !== current && !rest(x));
+  const current =
+    slot && (!track(slot) || !done.includes(slot.id)) ? slot : undefined;
+  const earlier = active.filter((x) => x.at <= at && x !== current);
   const future = active.filter((x) => x.at > at);
   const overnight = !slot && active.at(-1)?.kind === "sleep";
   const kind = current?.kind ?? (overnight ? "sleep" : "free");
   // If an early finish flows into a scheduled break, show one continuous break.
   const first =
-    kind === "free" ? future.findIndex((x) => x.kind !== "free") : 0;
+    kind === "free" && !(current && track(current))
+      ? future.findIndex((x) => x.kind !== "free" || track(x))
+      : 0;
   const later = first < 0 ? [] : future.slice(first);
   return {
     current,
     earlier,
     later,
+    future,
     kind,
-    next: later[0] ?? active.find((x) => kind !== "free" || x.kind !== "free"),
+    next:
+      later[0] ??
+      active.find((x) => kind !== "free" || x.kind !== "free" || track(x)),
   };
 }
 export const mascot = (kind: Kind) =>

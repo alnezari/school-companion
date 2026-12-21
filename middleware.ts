@@ -1,4 +1,3 @@
-import { ADMIN_COOKIE } from "./lib/admin";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_URL, SUPABASE_KEY } from "./lib/supabase/env";
@@ -27,11 +26,8 @@ export async function middleware(req: NextRequest) {
     response.headers.set("Cache-Control", "private, no-store");
     return response;
   }
-  if (
-    req.nextUrl.pathname === "/quest" &&
-    userId &&
-    req.cookies.get(ADMIN_COOKIE)?.value !== userId
-  )
+  // Old bookmarks should open the launcher in both family modes.
+  if (req.nextUrl.pathname === "/quest" && userId)
     return redirect(new URL("/", req.url));
   const isLogin = req.nextUrl.pathname.startsWith("/login");
   if (!userId && !isLogin) {

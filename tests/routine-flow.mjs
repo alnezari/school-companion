@@ -20,20 +20,60 @@ export const fixture = {
 	day: "2020-10-10",
 	done: [],
 };
-export async function preview(page, button, value) {
-	await button("Preview time").tap();
-	await page.locator(".rt-dialog input").fill(value);
-	await button("Preview").tap();
-	await page.locator(".rt-clock em").waitFor();
+async function preview(page, button, name) {
+	await page.locator(".rt-toggle").tap();
+	await button("Preview " + name).tap();
+	await button("End preview").waitFor();
+	assert.equal(await page.locator(".rt-dialog").count(), 0);
 }
-export async function routineFlow(page, button, history) {
+export async function routineFlow(page, button, history, unlock) {
+	const today = new Intl.DateTimeFormat("en-CA", {
+		timeZone: "Asia/Riyadh",
+	}).format(new Date());
+	// Scope the simulated wall time to Home. Animation frames and session timers
+	// must keep running on the browser's native clock throughout the suite.
+	const clock = await page.addInitScript((noon) => {
+		if (location.pathname !== "/") return;
+		window.Date = new Proxy(Date, {
+			construct: (DateCtor, args) =>
+				Reflect.construct(DateCtor, args.length ? args : [noon]),
+		});
+	}, today + "T12:30:00+03:00");
+	await page.reload();
+	await page.locator(".rt-toggle").waitFor();
+	await page.evaluate(() => document.fonts.ready);
+	assert.equal(await page.locator(".pp-lang").textContent(), "ع");
+	assert(
+		await page.evaluate(() => {
+			const box = (s) => document.querySelector(s).getBoundingClientRect();
+			const date = box(".rt-date"),
+				clock = box(".rt-clock bdi");
+			return (
+				box(".rt-greet").bottom <= clock.y &&
+				Math.abs(date.x - clock.x) < 1 &&
+				date.y >= clock.bottom &&
+				box(".pp-tools svg").width === 24 &&
+				getComputedStyle(document.querySelector(".pp-tools"))
+					.backgroundColor !== "rgb(255, 255, 255)"
+			);
+		}),
+	);
 	const toggle = page.locator(".rt-toggle"),
 		title = page.locator(".rt-heading strong");
+	for (const width of [320, 390, 540]) {
+		await page.setViewportSize({ width, height: 844 });
+		const pencil = page.locator(".rt-pencil");
+		const box = await pencil.boundingBox();
+		await toggle.tap();
+		assert.deepEqual(await pencil.boundingBox(), box);
+		await toggle.tap();
+	}
+	await page.setViewportSize({ width: 820, height: 1180 });
 	const writes = () =>
 		history.filter(
 			([path, method]) => path.endsWith("home_routine") && method !== "GET",
 		).length;
-	await preview(page, button, "15:30");
+	await preview(page, button, "Study time 3:00 PM");
 	assert.equal(await title.textContent(), "Study time");
 	const y = (await title.boundingBox()).y;
 	await toggle.tap();
@@ -66,13 +106,14 @@ export async function routineFlow(page, button, history) {
 	assert.match(await toggle.textContent(), /Free until 4:00 · Music/);
 	await button("Undo completion").tap();
 	assert.equal(await title.textContent(), "Study time");
-	await preview(page, button, "19:15");
+	await preview(page, button, "Reading 7:00 PM");
 	assert.equal(
 		await page.locator(".rt-home").getAttribute("data-sky"),
 		"evening",
 	);
-	await button("Preview time").tap();
-	await button("Live time").tap();
+	await preview(page, button, "Breakfast 7:00 AM");
+	assert.equal(await title.textContent(), "Breakfast");
+	await button("End preview").tap();
 	assert.equal(writes(), 0);
 	await button("Edit routine").tap();
 	await button("Move earlier Music").tap();
@@ -81,14 +122,56 @@ export async function routineFlow(page, button, history) {
 	await fields.locator("input[type=time]").fill("13:35");
 	await fields.locator("select").selectOption("art");
 	await fields.locator("input[dir=ltr]:not([type=time])").fill("Paint");
-	await fields.locator("input[type=checkbox]").uncheck();
+	for (const [width, height] of [
+		[820, 1180],
+		[1180, 820],
+		[390, 844],
+		[820, 1180],
+	]) {
+		await page.setViewportSize({ width, height });
+		assert(
+			await fields.evaluate((el) => {
+				const input = el.querySelector("input[type=time]");
+				const field = input.getBoundingClientRect(),
+					label = input.parentElement.getBoundingClientRect();
+				const category = el.querySelector("select").getBoundingClientRect();
+				return (
+					field.left >= label.left - 1 &&
+					field.right <= label.right + 1 &&
+					(field.right + 5 < category.left || field.bottom + 5 < category.top)
+				);
+			}),
+		);
+	}
+	await fields.getByLabel("Active").uncheck();
+	await fields.getByLabel("Requires completion").uncheck();
 	await button("Save").tap();
 	await page.locator(".rt-dialog").waitFor({ state: "detached" });
 	assert.equal(fixture.items.find((x) => x.en === "Music").at, "15:00");
 	const added = fixture.items.find((x) => x.en === "Paint");
 	assert(
-		added && !added.enabled && added.kind === "art" && added.at === "13:35",
+		added &&
+			!added.enabled &&
+			added.requiresCompletion === false &&
+			added.kind === "art" &&
+			added.at === "13:35",
 	);
+	await button("Edit routine").tap();
+	await page.locator(".rt-name").filter({ hasText: "Paint" }).tap();
+	assert(!(await fields.getByLabel("Requires completion").isChecked()));
+	await fields.getByLabel("Active").check();
+	await button("Save").tap();
+	await page.locator(".rt-dialog").waitFor({ state: "detached" });
+	await preview(page, button, "Paint 1:35 PM");
+	assert.equal(await title.textContent(), "Paint");
+	assert.equal(await button("Mark complete").count(), 0);
+	await preview(page, button, "Art 5:00 PM");
+	await toggle.tap();
+	await page
+		.locator(".rt-past [data-mark=next]")
+		.filter({ hasText: "Paint" })
+		.waitFor();
+	await button("End preview").tap();
 	await button("Edit routine").tap();
 	await page.locator(".rt-name").filter({ hasText: "Paint" }).tap();
 	await button("Delete").tap();
@@ -108,7 +191,25 @@ export async function routineFlow(page, button, history) {
 	assert.equal(fixture.done.length, 1);
 	await page.reload();
 	await title.filter({ hasText: "Free time" }).waitFor();
+	await button("Lock parent access").tap();
+	await toggle.tap();
+	const missed = button("Mark complete Reading 11:00 AM");
+	await missed.locator(".rt-dot").tap();
+	await page.locator(".rt-past [data-mark=done]").nth(1).waitFor();
+	await page.waitForFunction(
+		() => !document.querySelector(".rt-past button:disabled"),
+	);
+	assert.equal(await title.textContent(), "Free time");
+	assert.deepEqual(fixture.done.slice().sort(), ["11", "12"]);
+	await page.reload();
+	await toggle.tap();
+	await page.locator(".rt-past [data-mark=done]").nth(1).waitFor();
+	await toggle.tap();
+	await unlock();
+	await clock.dispose();
+	await page.reload();
 	await button("Lock parent access").waitFor();
+	await toggle.waitFor();
 	console.log(
 		"PASS anchored scroll, time preview, undo, edits, conflict recovery and persistence",
 	);

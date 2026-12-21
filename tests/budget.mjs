@@ -8,7 +8,6 @@ const budgets = {
 	"/login/page": 189000,
 	"/school-v2/page": 244000,
 	"/books/page": 247000,
-	"/quest/page": 191000,
 };
 function check(name, files, limit) {
 	const bytes = [...new Set(files)]
@@ -19,8 +18,8 @@ function check(name, files, limit) {
 }
 for (const [route, max] of Object.entries(budgets))
 	check(route, [...pages["/layout"], ...pages[route]], max);
+assert(!pages["/quest/page"], "retired Quest route must not ship");
 const deferred = {
-	"app/quest/page.tsx -> ./Quest": 57000,
 	"lib/book-recognition.ts -> @zxing/browser": 117000,
 };
 assert.deepEqual(

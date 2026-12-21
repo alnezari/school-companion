@@ -80,3 +80,13 @@ test("Early completion rolls directly into a scheduled break", () => {
 	assert.equal(early.later[0].id, "meal");
 	assert.equal(moment(schedule, [], "07:45").next?.id, "meal");
 });
+
+test("Display-only activities keep their slot without an outstanding check", () => {
+	const info = { ...items[1], requiresCompletion: false };
+	const schedule = [items[0], info, items[2]];
+	assert(valid(schedule));
+	assert(!valid([{ ...info, requiresCompletion: 1 } as unknown as Item]));
+	assert.equal(moment(schedule, ["book"], "07:30").current?.id, "book");
+	assert.equal(moment(schedule, [], "08:30").earlier[1].id, "book");
+	assert.equal(moment(schedule, [], "07:30").next.id, "meal");
+});
